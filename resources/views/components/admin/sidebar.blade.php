@@ -22,7 +22,7 @@
 
     $user = auth()->user();
     $displayName = $user->name ?? 'Yakubu Alhassan';
-    $displayRole = $user->role ?? 'Facilities Manager';
+    $displayRole = $user?->role ? $user->role_label : 'Facilities Manager';
     $avatarUrl = 'https://ui-avatars.com/api/?name=' . urlencode($displayName) . '&background=FFC72C&color=063D2C&bold=true';
 @endphp
 <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
@@ -51,5 +51,11 @@
             <div class="name">{{ $displayName }}</div>
             <div class="role">{{ $displayRole }}</div>
         </div>
+        <form method="POST" action="{{ route('logout') }}" class="ms-auto">
+            @csrf
+            <button type="submit" class="sidebar-logout" title="Log out" aria-label="Log out">
+                <i class="bi bi-box-arrow-right"></i>
+            </button>
+        </form>
     </div>
 </aside>

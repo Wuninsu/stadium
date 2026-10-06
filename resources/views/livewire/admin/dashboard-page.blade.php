@@ -12,7 +12,7 @@
             <p class="text-secondary mb-0 small">Here's what's happening at the stadium today, {{ now()->format('j F Y') }}.</p>
         </div>
         <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-pitch rounded-3"><i class="bi bi-download me-1"></i>Export report</button>
+            <button type="button" class="btn btn-outline-pitch rounded-3" wire:click="exportReport" wire:loading.attr="disabled"><i class="bi bi-download me-1"></i>Export report</button>
             <a href="{{ route('admin.bookings') }}" class="btn btn-flood rounded-3"><i class="bi bi-plus-lg me-1"></i>New Booking</a>
         </div>
     </div>
@@ -120,7 +120,7 @@
                                     <td>
                                         <span class="badge badge-soft-{{ $booking->status === 'confirmed' ? 'green' : ($booking->status === 'pending' ? 'yellow' : 'red') }}">{{ ucfirst($booking->status) }}</span>
                                     </td>
-                                    <td><i class="bi bi-three-dots text-secondary"></i></td>
+                                    <td><a href="{{ route('admin.bookings', ['search' => $booking->booking_ref]) }}" class="text-secondary" title="Open in bookings"><i class="bi bi-three-dots"></i></a></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5" class="text-center text-secondary py-4">No bookings yet.</td></tr>

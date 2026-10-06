@@ -260,6 +260,14 @@ a{ text-decoration:none; }
 .sidebar-user .meta{ overflow:hidden; }
 .sidebar-user .meta .name{ font-size:.85rem; font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .sidebar-user .meta .role{ font-size:.72rem; color:rgba(255,255,255,.5); }
+.sidebar-logout{
+  width:34px; height:34px; border-radius:9px; border:0; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,.06); color:rgba(255,255,255,.6);
+  transition:background .15s ease, color .15s ease;
+}
+.sidebar-logout:hover{ background:rgba(220,53,69,.2); color:#fff; }
+.sidebar.collapsed .sidebar-user form{ display:none; }
 
 .main-content{
   margin-left:var(--sidebar-w);
@@ -440,4 +448,12 @@ a{ text-decoration:none; }
     display:none; position:fixed; inset:0; background:rgba(6,61,44,.45); z-index:1035;
   }
   .sidebar-backdrop.show{ display:block; }
+}
+
+/* Print / "Export PDF" — hide admin chrome so only the report prints */
+@media print{
+  .sidebar, .sidebar-backdrop, .topbar, .page-header .btn, .page-header select{ display:none !important; }
+  .main-content{ margin-left:0 !important; width:100% !important; }
+  .page-body{ padding:0 !important; }
+  .panel, .stat-card{ break-inside:avoid; box-shadow:none !important; }
 }

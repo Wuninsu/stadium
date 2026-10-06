@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\NotificationPreference;
 use App\Models\User;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
@@ -49,6 +50,7 @@ class SettingsPage extends Component
     public function saveProfile()
     {
         $this->validate();
+        $this->validate(['email' => Rule::unique('users', 'email')->ignore(auth()->id())]);
 
         auth()->user()->update([
             'name' => $this->name,
@@ -59,8 +61,24 @@ class SettingsPage extends Component
         $this->saved = true;
     }
 
+    public function setAccessLevel(int $userId, string $level)
+    {
+        // Only full-access admins may change roles, and never their own.
+        if (auth()->user()->access_level !== 'full' || $userId === auth()->id()) {
+            return;
+        }
+
+        if (in_array($level, ['full', 'bookings_only', 'facilities_only'], true)) {
+            User::whereKey($userId)->whereNotNull('access_level')->update(['access_level' => $level]);
+        }
+    }
+
     public function updated($property)
     {
+        if (in_array($property, ['name', 'email', 'phone'])) {
+            $this->saved = false;
+        }
+
         if (in_array($property, ['new_booking_requests', 'maintenance_reminders', 'weekly_summary'])) {
             NotificationPreference::updateOrCreate(['user_id' => auth()->id()], [
                 'new_booking_requests' => $this->new_booking_requests,

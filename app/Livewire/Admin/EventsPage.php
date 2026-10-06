@@ -15,17 +15,30 @@ class EventsPage extends Component
 
     public int $year;
 
-    #[Validate('required|string|max:150')]
+    #[Validate('required|string|max:150', as: 'event name')]
     public string $new_title = '';
 
-    #[Validate('required|exists:facilities,id')]
-    public ?int $new_facility_id = null;
+    #[Validate('required|in:league_fixture,athletics,tournament,youth,community', as: 'type')]
+    public string $new_type = 'community';
 
-    #[Validate('required|date')]
+    // Untyped so an empty <select>/number input ('') doesn't hit a TypeError.
+    #[Validate('required|exists:facilities,id', as: 'facility')]
+    public $new_facility_id = '';
+
+    #[Validate('required|date', as: 'date')]
     public string $new_date = '';
 
-    #[Validate('nullable|integer|min:1')]
-    public ?int $new_expected_attendance = null;
+    #[Validate('required|date_format:H:i', as: 'start time')]
+    public string $new_start_time = '10:00';
+
+    #[Validate('required|date_format:H:i|after:new_start_time', as: 'end time')]
+    public string $new_end_time = '13:00';
+
+    #[Validate('nullable|integer|min:1', as: 'expected attendance')]
+    public $new_expected_attendance = '';
+
+    #[Validate('nullable|numeric|min:0', as: 'ticket price')]
+    public $new_ticket_price = '';
 
     public function mount()
     {
@@ -53,19 +66,44 @@ class EventsPage extends Component
 
         Event::create([
             'title' => $this->new_title,
-            'type' => 'community',
+            'type' => $this->new_type,
             'facility_id' => $this->new_facility_id,
             'date' => $this->new_date,
-            'start_time' => '10:00',
-            'end_time' => '13:00',
-            'expected_attendance' => $this->new_expected_attendance,
+            'start_time' => $this->new_start_time,
+            'end_time' => $this->new_end_time,
+            'expected_attendance' => $this->new_expected_attendance === '' ? null : $this->new_expected_attendance,
+            'ticket_price' => $this->new_ticket_price === '' ? null : $this->new_ticket_price,
             'capacity' => Facility::find($this->new_facility_id)?->capacity,
             'status' => 'prep',
             'ticket_status' => 'open',
         ]);
 
-        $this->reset(['new_title', 'new_facility_id', 'new_date', 'new_expected_attendance']);
+        $this->resetEventForm();
         $this->dispatch('hide-modal', id: 'newEventModal');
+    }
+
+    public function openScheduleModal()
+    {
+        $this->resetEventForm();
+        $this->dispatch('show-modal', id: 'newEventModal');
+    }
+
+    public function setEventStatus(int $eventId, string $status)
+    {
+        if (in_array($status, ['prep', 'confirmed'], true)) {
+            Event::whereKey($eventId)->update(['status' => $status]);
+        }
+    }
+
+    public function deleteEvent(int $eventId)
+    {
+        Event::whereKey($eventId)->delete();
+    }
+
+    protected function resetEventForm(): void
+    {
+        $this->resetValidation();
+        $this->reset(['new_title', 'new_type', 'new_facility_id', 'new_date', 'new_start_time', 'new_end_time', 'new_expected_attendance', 'new_ticket_price']);
     }
 
     public function toggleChecklistItem(int $itemId)

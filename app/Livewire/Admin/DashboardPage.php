@@ -23,6 +23,37 @@ class DashboardPage extends Component
         ];
     }
 
+    public function exportReport()
+    {
+        $filename = 'stadium-bookings-' . now()->format('Y-m-d') . '.csv';
+
+        return response()->streamDownload(function () {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Reference', 'Organisation', 'Contact', 'Email', 'Facility', 'Date', 'Start', 'End', 'Purpose', 'Attendance', 'Amount (GHS)', 'Status']);
+
+            Booking::with('facility')->orderBy('date')->chunk(200, function ($bookings) use ($out) {
+                foreach ($bookings as $booking) {
+                    fputcsv($out, [
+                        $booking->booking_ref,
+                        $booking->organisation,
+                        $booking->contact_name,
+                        $booking->contact_email,
+                        $booking->facility?->name,
+                        $booking->date->toDateString(),
+                        $booking->start_time,
+                        $booking->end_time,
+                        $booking->purpose_label,
+                        $booking->expected_attendance,
+                        $booking->amount,
+                        $booking->status,
+                    ]);
+                }
+            });
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
     public function render()
     {
         $monthStart = now()->startOfMonth();

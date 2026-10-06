@@ -12,6 +12,12 @@
         <a href="{{ route('home') }}" class="btn btn-outline-pitch btn-sm rounded-3 d-none d-sm-inline-flex align-items-center gap-1">
             <i class="bi bi-box-arrow-up-right"></i> View site
         </a>
+        <form method="POST" action="{{ route('logout') }}" class="m-0">
+            @csrf
+            <button type="submit" class="icon-btn border-0" title="Log out" aria-label="Log out">
+                <i class="bi bi-box-arrow-right"></i>
+            </button>
+        </form>
         <img src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->name ?? 'Yakubu Alhassan') }}&background=0B6E4F&color=fff&bold=true" class="row-avatar d-sm-none" alt="">
     </div>
 </header>

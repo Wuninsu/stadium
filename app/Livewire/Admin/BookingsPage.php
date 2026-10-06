@@ -28,6 +28,14 @@ class BookingsPage extends Component
         $this->resetPage();
     }
 
+    public ?int $viewingId = null;
+
+    public function view(int $bookingId)
+    {
+        $this->viewingId = $bookingId;
+        $this->dispatch('show-modal', id: 'bookingModal');
+    }
+
     public function approve(int $bookingId)
     {
         Booking::whereKey($bookingId)->update(['status' => 'confirmed']);
@@ -65,6 +73,7 @@ class BookingsPage extends Component
 
         return view('livewire.admin.bookings-page', [
             'bookings' => $query->paginate(10),
+            'viewing' => $this->viewingId ? Booking::with('facility')->find($this->viewingId) : null,
             'counts' => $counts,
             'revenueBooked' => (float) Booking::where('status', '!=', 'cancelled')->sum('amount'),
         ])->layout('layouts.app', [

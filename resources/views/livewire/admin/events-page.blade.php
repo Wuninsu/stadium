@@ -16,7 +16,7 @@
             <h3 class="fw-bold mb-0">Events &amp; Fixtures</h3>
             <p class="text-secondary mb-0 small">Schedule matches, tournaments and public events across all facilities.</p>
         </div>
-        <button type="button" class="btn btn-flood rounded-3" data-bs-toggle="modal" data-bs-target="#newEventModal"><i class="bi bi-plus-lg me-1"></i>Schedule Event</button>
+        <button type="button" class="btn btn-flood rounded-3" wire:click="openScheduleModal"><i class="bi bi-plus-lg me-1"></i>Schedule Event</button>
     </div>
 
     <div class="row g-3">
@@ -54,19 +54,33 @@
                 <h6 class="panel-title mb-3">All scheduled events</h6>
                 <div class="table-responsive">
                     <table class="table table-modern">
-                        <thead><tr><th>Event</th><th>Type</th><th>Facility</th><th>Date</th><th>Capacity</th><th>Status</th></tr></thead>
+                        <thead><tr><th>Event</th><th>Type</th><th>Facility</th><th>Date</th><th>Capacity</th><th>Status</th><th></th></tr></thead>
                         <tbody>
                             @forelse ($events as $event)
-                                <tr>
+                                <tr wire:key="event-{{ $event->id }}">
                                     <td class="fw-semibold">{{ $event->title }}</td>
                                     <td>{{ $event->category_label }}</td>
-                                    <td>{{ $event->facility->name }}</td>
+                                    <td>{{ $event->facility?->name ?? '—' }}</td>
                                     <td>{{ $event->date->format('M d') }}</td>
                                     <td>{{ $event->capacity ? number_format($event->capacity) : '—' }}</td>
                                     <td><span class="badge {{ $dayBadgeClass($event) }}">{{ $event->status === 'confirmed' ? 'Confirmed' : 'Prep' }}</span></td>
+                                    <td class="text-end">
+                                        <div class="dropdown">
+                                            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'><i class="bi bi-three-dots"></i></button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                @if ($event->status === 'confirmed')
+                                                    <li><button type="button" class="dropdown-item" wire:click="setEventStatus({{ $event->id }}, 'prep')">Move back to prep</button></li>
+                                                @else
+                                                    <li><button type="button" class="dropdown-item" wire:click="setEventStatus({{ $event->id }}, 'confirmed')">Mark confirmed</button></li>
+                                                @endif
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li><button type="button" class="dropdown-item text-danger" wire:click="deleteEvent({{ $event->id }})" wire:confirm="Delete {{ $event->title }}?">Delete event</button></li>
+                                            </ul>
+                                        </div>
+                                    </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="text-center text-secondary py-4">No events scheduled.</td></tr>
+                                <tr><td colspan="7" class="text-center text-secondary py-4">No events scheduled.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -110,34 +124,63 @@
         </div>
     </div>
 
-    <div class="modal fade" id="newEventModal" tabindex="-1">
+    <div class="modal fade" id="newEventModal" tabindex="-1" wire:ignore.self>
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content rounded-4">
                 <form wire:submit="scheduleEvent">
                     <div class="modal-header border-0"><h5 class="modal-title fw-bold">Schedule a new event</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                     <div class="modal-body">
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">Event name</label>
-                            <input class="form-control @error('new_title') is-invalid @enderror" wire:model="new_title" placeholder="e.g. RTU vs Hearts of Oak">
-                        </div>
-                        <div class="row g-3 mb-3">
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label small fw-semibold">Event name</label>
+                                <input class="form-control @error('new_title') is-invalid @enderror" wire:model="new_title" placeholder="e.g. RTU vs Hearts of Oak">
+                                @error('new_title') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Type</label>
+                                <select class="form-select @error('new_type') is-invalid @enderror" wire:model="new_type">
+                                    <option value="league_fixture">League fixture</option>
+                                    <option value="athletics">Athletics</option>
+                                    <option value="tournament">Tournament</option>
+                                    <option value="youth">Youth</option>
+                                    <option value="community">Community</option>
+                                </select>
+                            </div>
                             <div class="col-6">
                                 <label class="form-label small fw-semibold">Facility</label>
-                                <select class="form-select" wire:model="new_facility_id">
+                                <select class="form-select @error('new_facility_id') is-invalid @enderror" wire:model="new_facility_id">
                                     <option value="">Select…</option>
                                     @foreach ($facilities as $facility)
                                         <option value="{{ $facility->id }}">{{ $facility->name }}</option>
                                     @endforeach
                                 </select>
+                                @error('new_facility_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-6">
                                 <label class="form-label small fw-semibold">Date</label>
                                 <input type="date" class="form-control @error('new_date') is-invalid @enderror" wire:model="new_date">
+                                @error('new_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">Expected attendance</label>
-                            <input type="number" class="form-control" wire:model="new_expected_attendance" placeholder="e.g. 20000">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Starts</label>
+                                <input type="time" class="form-control @error('new_start_time') is-invalid @enderror" wire:model="new_start_time">
+                                @error('new_start_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ends</label>
+                                <input type="time" class="form-control @error('new_end_time') is-invalid @enderror" wire:model="new_end_time">
+                                @error('new_end_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Expected attendance</label>
+                                <input type="number" min="1" class="form-control @error('new_expected_attendance') is-invalid @enderror" wire:model="new_expected_attendance" placeholder="e.g. 20000">
+                                @error('new_expected_attendance') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ticket price (GH&#8373;)</label>
+                                <input type="number" min="0" step="0.01" class="form-control @error('new_ticket_price') is-invalid @enderror" wire:model="new_ticket_price" placeholder="Optional">
+                                @error('new_ticket_price') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer border-0">

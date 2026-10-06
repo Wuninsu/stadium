@@ -1,4 +1,8 @@
-import 'bootstrap/dist/js/bootstrap.bundle.min.js';
+import bootstrap from 'bootstrap/dist/js/bootstrap.bundle.min.js';
+
+// The UMD bundle only sets window.bootstrap when loaded as a plain <script>;
+// bundled through Vite it takes the CommonJS branch, so expose it explicitly.
+window.bootstrap = bootstrap;
 
 import Chart from 'chart.js/auto';
 
@@ -167,20 +171,24 @@ document.addEventListener('DOMContentLoaded', initStadiumUi);
 document.addEventListener('livewire:navigated', initStadiumUi);
 window.initStadiumUi = initStadiumUi;
 
-document.addEventListener('livewire:init', function () {
-    Livewire.on('show-modal', function (data) {
+function registerModalEvents() {
+    function modalFor(data) {
         var id = (data && data.id) ? data.id : data;
-        var el = document.getElementById(id);
-        if (el && window.bootstrap) {
-            window.bootstrap.Modal.getOrCreateInstance(el).show();
-        }
+        return document.getElementById(id);
+    }
+    Livewire.on('show-modal', function (data) {
+        var el = modalFor(data);
+        if (el) bootstrap.Modal.getOrCreateInstance(el).show();
     });
     Livewire.on('hide-modal', function (data) {
-        var id = (data && data.id) ? data.id : data;
-        var el = document.getElementById(id);
-        if (el && window.bootstrap) {
-            var instance = window.bootstrap.Modal.getInstance(el);
-            if (instance) instance.hide();
-        }
+        var el = modalFor(data);
+        if (el) bootstrap.Modal.getOrCreateInstance(el).hide();
     });
-});
+}
+
+// Livewire may already be booted by the time this module runs.
+if (window.Livewire) {
+    registerModalEvents();
+} else {
+    document.addEventListener('livewire:init', registerModalEvents);
+}

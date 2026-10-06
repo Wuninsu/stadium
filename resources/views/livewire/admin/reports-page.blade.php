@@ -16,8 +16,8 @@
             <p class="text-secondary mb-0 small">Performance across revenue, attendance and facility utilisation.</p>
         </div>
         <div class="d-flex gap-2">
-            <select class="form-select w-auto"><option>Last 6 months</option><option>This year</option><option>Last year</option></select>
-            <button type="button" class="btn btn-outline-pitch rounded-3"><i class="bi bi-download me-1"></i>Export PDF</button>
+            <select class="form-select w-auto" wire:model.live="period"><option value="6m">Last 6 months</option><option value="year">This year</option><option value="last_year">Last year</option></select>
+            <button type="button" class="btn btn-outline-pitch rounded-3" onclick="window.print()"><i class="bi bi-download me-1"></i>Export PDF</button>
         </div>
     </div>
 
@@ -40,7 +40,7 @@
         <div class="col-lg-8">
             <div class="panel h-100">
                 <h6 class="panel-title mb-3">Revenue by facility</h6>
-                <div wire:ignore>
+                <div wire:ignore wire:key="rev-{{ $period }}">
                     <canvas id="revByFacility" height="110"
                         data-labels="{{ $monthLabels->toJson() }}"
                         data-datasets="{{ $facilities->values()->map(fn ($f, $i) => ['label' => $f->name, 'data' => $revenueByFacility[$i]])->toJson() }}"></canvas>
@@ -50,7 +50,7 @@
         <div class="col-lg-4">
             <div class="panel h-100">
                 <h6 class="panel-title mb-3">Booking purpose split</h6>
-                <div wire:ignore>
+                <div wire:ignore wire:key="purpose-{{ $period }}">
                     <canvas id="purposeChart" height="180"
                         data-labels="{{ $purposeSplit->keys()->map($purposeLabel)->toJson() }}"
                         data-values="{{ $purposeSplit->values()->toJson() }}"></canvas>
@@ -63,7 +63,7 @@
         <div class="col-lg-6">
             <div class="panel h-100">
                 <h6 class="panel-title mb-3">Attendance trend</h6>
-                <div wire:ignore>
+                <div wire:ignore wire:key="attendance-{{ $period }}">
                     <canvas id="attendanceChart" height="140"
                         data-labels="{{ $monthLabels->toJson() }}"
                         data-values="{{ $attendanceTrend->toJson() }}"></canvas>
@@ -137,6 +137,10 @@
                 document.addEventListener('DOMContentLoaded', boot);
                 document.addEventListener('livewire:navigated', boot);
                 boot();
+
+                // Period change swaps the chart canvases (new wire:key); draw the fresh ones.
+                function listen() { Livewire.on('reports-updated', function () { requestAnimationFrame(boot); }); }
+                if (window.Livewire) { listen(); } else { document.addEventListener('livewire:init', listen); }
             })();
         </script>
     @endpush

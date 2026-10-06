@@ -80,11 +80,10 @@
                                 <div class="d-flex gap-1">
                                     @if ($booking->status === 'pending')
                                         <button type="button" wire:click="approve({{ $booking->id }})" class="btn btn-sm btn-pitch" title="Approve"><i class="bi bi-check-lg"></i></button>
-                                    @else
-                                        <button type="button" class="btn btn-sm btn-outline-pitch" title="View"><i class="bi bi-eye"></i></button>
                                     @endif
+                                    <button type="button" wire:click="view({{ $booking->id }})" class="btn btn-sm btn-outline-pitch" title="View"><i class="bi bi-eye"></i></button>
                                     <div class="dropdown">
-                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"><i class="bi bi-three-dots"></i></button>
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'><i class="bi bi-three-dots"></i></button>
                                         <ul class="dropdown-menu dropdown-menu-end">
                                             @if ($booking->status !== 'cancelled')
                                                 <li><button type="button" class="dropdown-item text-danger" wire:click="cancel({{ $booking->id }})">Cancel booking</button></li>
@@ -107,6 +106,45 @@
         <div class="d-flex justify-content-between align-items-center mt-3">
             <span class="small text-secondary">Showing {{ $bookings->count() }} of {{ $counts['All'] }} bookings</span>
             {{ $bookings->links() }}
+        </div>
+    </div>
+
+    <div class="modal fade" id="bookingModal" tabindex="-1" wire:ignore.self>
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold">Booking <span class="font-mono">{{ $viewing?->booking_ref }}</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                @if ($viewing)
+                    <div class="modal-body">
+                        <div class="mb-3"><span class="badge {{ $viewing->status_badge_class }}">{{ ucfirst($viewing->status) }}</span></div>
+                        <dl class="row small mb-0">
+                            <dt class="col-5 text-secondary fw-semibold">Organisation</dt><dd class="col-7">{{ $viewing->organisation ?? '—' }}</dd>
+                            <dt class="col-5 text-secondary fw-semibold">Facility</dt><dd class="col-7">{{ $viewing->facility?->name ?? '—' }}</dd>
+                            <dt class="col-5 text-secondary fw-semibold">Date</dt><dd class="col-7">{{ $viewing->date->format('D, j M Y') }}</dd>
+                            <dt class="col-5 text-secondary fw-semibold">Time</dt><dd class="col-7">{{ \Carbon\Carbon::parse($viewing->start_time)->format('g:i A') }} &ndash; {{ \Carbon\Carbon::parse($viewing->end_time)->format('g:i A') }}</dd>
+                            <dt class="col-5 text-secondary fw-semibold">Purpose</dt><dd class="col-7">{{ $viewing->purpose_label }}</dd>
+                            <dt class="col-5 text-secondary fw-semibold">Expected attendance</dt><dd class="col-7">{{ $viewing->expected_attendance ? number_format($viewing->expected_attendance) : '—' }}</dd>
+                            <dt class="col-5 text-secondary fw-semibold">Amount</dt><dd class="col-7 font-mono">GH&#8373;{{ number_format($viewing->amount, 2) }}</dd>
+                            <dt class="col-5 text-secondary fw-semibold">Contact</dt><dd class="col-7">{{ $viewing->contact_name }}</dd>
+                            <dt class="col-5 text-secondary fw-semibold">Email</dt><dd class="col-7"><a href="mailto:{{ $viewing->contact_email }}">{{ $viewing->contact_email }}</a></dd>
+                            <dt class="col-5 text-secondary fw-semibold">Phone</dt><dd class="col-7">{{ $viewing->contact_phone ?? '—' }}</dd>
+                            @if ($viewing->notes)
+                                <dt class="col-5 text-secondary fw-semibold">Notes</dt><dd class="col-7">{{ $viewing->notes }}</dd>
+                            @endif
+                        </dl>
+                    </div>
+                    <div class="modal-footer border-0">
+                        @if ($viewing->status !== 'cancelled')
+                            <button type="button" class="btn btn-outline-secondary rounded-3" wire:click="cancel({{ $viewing->id }})" wire:confirm="Cancel this booking?">Cancel booking</button>
+                        @endif
+                        @if ($viewing->status !== 'confirmed')
+                            <button type="button" class="btn btn-pitch rounded-3" wire:click="approve({{ $viewing->id }})">Confirm</button>
+                        @endif
+                    </div>
+                @endif
+            </div>
         </div>
     </div>
 </div>

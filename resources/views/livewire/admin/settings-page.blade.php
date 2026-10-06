@@ -31,6 +31,7 @@
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold">Full name</label>
                                 <input class="form-control @error('name') is-invalid @enderror" wire:model="name">
+                                @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold">Role</label>
@@ -39,6 +40,7 @@
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold">Email</label>
                                 <input class="form-control @error('email') is-invalid @enderror" wire:model="email">
+                                @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold">Phone</label>
@@ -83,7 +85,20 @@
                                         <td><div class="d-flex align-items-center gap-2"><img class="row-avatar" src="https://ui-avatars.com/api/?name={{ urlencode($user->name) }}&background=0B6E4F&color=fff">{{ $user->name }}</div></td>
                                         <td>{{ $user->role_label }}</td>
                                         <td><span class="badge {{ $user->access_level_badge_class }}">{{ $user->access_level_label }}</span></td>
-                                        <td><i class="bi bi-three-dots text-secondary"></i></td>
+                                        <td class="text-end">
+                                            @if (auth()->user()->access_level === 'full' && $user->id !== auth()->id())
+                                                <div class="dropdown">
+                                                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'><i class="bi bi-three-dots"></i></button>
+                                                    <ul class="dropdown-menu dropdown-menu-end">
+                                                        @foreach (['full' => 'Full access', 'bookings_only' => 'Bookings only', 'facilities_only' => 'Facilities only'] as $level => $label)
+                                                            @if ($user->access_level !== $level)
+                                                                <li><button type="button" class="dropdown-item" wire:click="setAccessLevel({{ $user->id }}, '{{ $level }}')">Set to {{ $label }}</button></li>
+                                                            @endif
+                                                        @endforeach
+                                                    </ul>
+                                                </div>
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>

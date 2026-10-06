@@ -132,8 +132,11 @@
                             </div>
                         </div>
                     </div>
-                    <div class="rounded-4 d-flex align-items-center justify-content-center" style="height:180px;background:var(--pitch-900);">
-                        <span class="text-white-50 small"><i class="bi bi-map me-2"></i>Map preview</span>
+                    <div class="rounded-4 overflow-hidden" style="height:240px;background:var(--pitch-900);">
+                        <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3936.1259673991312!2d-0.8615282!3d9.4103447!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xfd43cf898d9efe9%3A0x109fa8c1ba3e431d!2sAliu%20Mahama%20Sports%20Stadium!5e0!3m2!1sen!2sgh!4v1791300977672!5m2!1sen!2sgh"
+                            title="Map showing Aliu Mahama Sports Stadium"
+                            width="100%" height="100%" style="border:0;display:block;"
+                            allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
                     </div>
                 </div>
             </div>
