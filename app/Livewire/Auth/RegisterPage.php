@@ -2,10 +2,10 @@
 
 namespace App\Livewire\Auth;
 
-use App\Models\OtpVerification;
 use App\Models\User;
+use App\Services\OtpVerificationService;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
@@ -43,20 +43,11 @@ class RegisterPage extends Component
             'role' => 'customer',
         ]);
 
-        $code = (string) random_int(100000, 999999);
-
-        OtpVerification::create([
-            'user_id' => $user->id,
-            'code' => $code,
-            'expires_at' => now()->addMinutes(15),
-        ]);
-
         try {
-            Mail::raw("Your Aliu Mahama Sports Stadium verification code is: {$code}", function ($message) use ($user) {
-                $message->to($user->email)->subject('Verify your email');
-            });
-        } catch (\Throwable $e) {
-            // Mail transport not configured in this environment; code is still stored for verification.
+            app(OtpVerificationService::class)->send($user);
+        } catch (TransportExceptionInterface $exception) {
+            report($exception);
+            session()->flash('otp_delivery_error', 'We could not send a verification email. Use the resend option to try again.');
         }
 
         session(['otp_user_id' => $user->id]);

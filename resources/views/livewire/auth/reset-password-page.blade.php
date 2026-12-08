@@ -12,7 +12,7 @@
 
         <form wire:submit="resetPassword">
             <div class="mb-2">
-                <label class="form-label fw-semibold small">New password</label>
+                <label for="newPassword" class="form-label fw-semibold small">New password</label>
                 <input type="password" class="form-control @error('password') is-invalid @enderror" id="newPassword" wire:model="password" placeholder="Enter new password">
             </div>
             <div class="password-strength mb-1"><div class="bar" id="pwStrengthBar"></div></div>
@@ -20,8 +20,8 @@
             @error('password') <div class="small text-danger mt-1 mb-3">{{ $message }}</div> @enderror
 
             <div class="mb-4">
-                <label class="form-label fw-semibold small">Confirm new password</label>
-                <input type="password" class="form-control @error('password_confirmation') is-invalid @enderror" wire:model="password_confirmation" placeholder="Re-enter password">
+                <label for="confirmPassword" class="form-label fw-semibold small">Confirm new password</label>
+                <input id="confirmPassword" type="password" class="form-control @error('password_confirmation') is-invalid @enderror" wire:model="password_confirmation" placeholder="Re-enter password">
                 @error('password_confirmation') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
             </div>
 

@@ -25,8 +25,9 @@ Route::get('/events', EventsPage::class)->name('events');
 Route::get('/booking', BookingPage::class)->name('booking');
 Route::get('/contact', ContactPage::class)->name('contact');
 
+Route::get('/login', LoginPage::class)->name('login');
+
 Route::middleware('guest')->group(function () {
-    Route::get('/login', LoginPage::class)->name('login');
     Route::get('/register', RegisterPage::class)->name('register');
     Route::get('/forgot-password', ForgotPasswordPage::class)->name('password.request');
     Route::get('/reset-password/{token}', ResetPasswordPage::class)->name('password.reset');

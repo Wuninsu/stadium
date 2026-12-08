@@ -19,7 +19,7 @@
             <div class="stat-card"><div><div class="stat-value">{{ $departmentCount }}</div><div class="stat-label">Departments</div></div><div class="stat-icon" style="background:var(--pitch-100);color:var(--pitch-700);"><i class="bi bi-diagram-3"></i></div></div>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <div class="stat-card"><div><div class="stat-value">0</div><div class="stat-label">Open positions</div></div><div class="stat-icon" style="background:#FBE7E7;color:var(--danger);"><i class="bi bi-briefcase"></i></div></div>
+            <div class="stat-card"><div><div class="stat-value">N/A</div><div class="stat-label">Open positions</div><div class="text-secondary small">Vacancy tracking is unavailable.</div></div><div class="stat-icon" style="background:#FBE7E7;color:var(--danger);"><i class="bi bi-briefcase"></i></div></div>
         </div>
     </div>
 

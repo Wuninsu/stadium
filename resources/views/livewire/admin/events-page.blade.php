@@ -151,7 +151,9 @@
                                 <select class="form-select @error('new_facility_id') is-invalid @enderror" wire:model="new_facility_id">
                                     <option value="">Select…</option>
                                     @foreach ($facilities as $facility)
-                                        <option value="{{ $facility->id }}">{{ $facility->name }}</option>
+                                        <option value="{{ $facility->id }}" @disabled($facility->status === 'maintenance')>
+                                            {{ $facility->name }}{{ $facility->status === 'maintenance' ? ' - Under maintenance' : '' }}
+                                        </option>
                                     @endforeach
                                 </select>
                                 @error('new_facility_id') <div class="invalid-feedback">{{ $message }}</div> @enderror

@@ -43,9 +43,9 @@
                                     <div class="d-flex justify-content-between align-items-center">
                                         <small class="text-secondary"><i class="bi bi-clock me-1"></i>{{ \Carbon\Carbon::parse($event->start_time)->format('g:i A') }} &ndash; {{ \Carbon\Carbon::parse($event->end_time)->format('g:i A') }}</small>
                                         @if ($event->public_status === 'full')
-                                            <a href="#" class="btn btn-sm btn-outline-pitch rounded-3 disabled">Waitlist</a>
+                                            <button type="button" class="btn btn-sm btn-outline-pitch rounded-3" disabled title="Waitlists are not available yet">Waitlist</button>
                                         @else
-                                            <a href="#" class="btn btn-sm btn-pitch rounded-3">Get tickets</a>
+                                            <button type="button" class="btn btn-sm btn-pitch rounded-3" disabled title="Online ticket sales are not available yet">Get tickets</button>
                                         @endif
                                     </div>
                                 </div>

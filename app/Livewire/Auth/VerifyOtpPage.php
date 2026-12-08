@@ -2,9 +2,9 @@
 
 namespace App\Livewire\Auth;
 
-use App\Models\OtpVerification;
 use App\Models\User;
-use Illuminate\Support\Facades\Mail;
+use App\Services\OtpVerificationService;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Livewire\Component;
 
 class VerifyOtpPage extends Component
@@ -43,21 +43,11 @@ class VerifyOtpPage extends Component
 
         $code = implode('', $this->digits);
 
-        $otp = OtpVerification::where('user_id', $user->id)
-            ->where('code', $code)
-            ->whereNull('verified_at')
-            ->where('expires_at', '>', now())
-            ->latest()
-            ->first();
-
-        if (! $otp) {
+        if (! app(OtpVerificationService::class)->verify($user, $code)) {
             $this->addError('code', 'That code is invalid or has expired.');
 
             return;
         }
-
-        $otp->update(['verified_at' => now()]);
-        $user->update(['email_verified_at' => now()]);
 
         $this->verified = true;
     }
@@ -66,25 +56,28 @@ class VerifyOtpPage extends Component
     {
         $user = $this->resolveUser();
 
-        if (! $user) {
+        if (! $user || $user->email_verified_at) {
+            $this->addError('delivery', 'We could not send a verification code. Return to registration and try again.');
+
             return;
         }
 
-        $code = (string) random_int(100000, 999999);
-
-        OtpVerification::create([
-            'user_id' => $user->id,
-            'code' => $code,
-            'expires_at' => now()->addMinutes(15),
-        ]);
-
         try {
-            Mail::raw("Your Aliu Mahama Sports Stadium verification code is: {$code}", function ($message) use ($user) {
-                $message->to($user->email)->subject('Verify your email');
-            });
-        } catch (\Throwable $e) {
-            // Mail transport not configured in this environment; code is still stored for verification.
+            $retryAfter = app(OtpVerificationService::class)->resend($user);
+        } catch (TransportExceptionInterface $exception) {
+            report($exception);
+            $this->addError('delivery', 'We could not send a verification code. Please try again later.');
+
+            return;
         }
+
+        if ($retryAfter !== null) {
+            $this->addError('delivery', "Please wait {$retryAfter} seconds before requesting another code.");
+
+            return;
+        }
+
+        session()->flash('otp_delivery_sent', 'A new verification code was sent.');
     }
 
     public function render()

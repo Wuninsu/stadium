@@ -8,6 +8,10 @@
         <button type="button" class="btn btn-flood rounded-3" wire:click="createFacility"><i class="bi bi-plus-lg me-1"></i>Add Facility</button>
     </div>
 
+    @error('facilityDeletion')
+        <div class="alert alert-warning" role="alert">{{ $message }}</div>
+    @enderror
+
     <div class="row g-3">
         @forelse ($facilities as $facility)
             <div class="col-md-6 col-xl-3" wire:key="facility-{{ $facility->id }}">
@@ -20,20 +24,28 @@
                                 <button class="btn btn-sm btn-link text-secondary p-0 px-1" type="button" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button type="button" class="dropdown-item" wire:click="editFacility({{ $facility->id }})"><i class="bi bi-pencil me-2"></i>Edit</button></li>
-                                    <li><button type="button" class="dropdown-item text-danger" wire:click="deleteFacility({{ $facility->id }})" wire:confirm="Delete {{ $facility->name }}? Its bookings, events and maintenance logs will also be removed."><i class="bi bi-trash me-2"></i>Delete</button></li>
+                                    <li><button type="button" class="dropdown-item text-danger" wire:click="deleteFacility({{ $facility->id }})" wire:confirm="Delete {{ $facility->name }}? Facilities with booking, event, or maintenance history cannot be deleted."><i class="bi bi-trash me-2"></i>Delete</button></li>
                                 </ul>
                             </div>
                         </div>
                     </div>
                     <h6 class="fw-bold mb-1">{{ $facility->name }}</h6>
                     <p class="text-secondary small mb-3">{{ $facility->description }}</p>
-                    <div class="d-flex justify-content-between small mb-1"><span>Utilisation</span><span class="fw-semibold">{{ $facility->utilisation_percent }}%</span></div>
+                    <div class="d-flex justify-content-between small mb-1"><span>Reported utilisation</span><span class="fw-semibold">{{ $facility->utilisation_percent }}%</span></div>
                     <div class="progress mb-3" style="height:6px;"><div class="progress-bar {{ $facility->utilisation_bar_class }}" style="width:{{ $facility->utilisation_percent }}%"></div></div>
                     <div class="d-flex justify-content-between small text-secondary">
                         @if ($facility->status === 'maintenance')
-                            <span>Servicing</span><span>{{ $facility->next_maintenance_at ? 'Until ' . $facility->next_maintenance_at->format('M d') : '—' }}</span>
+                            <span>Servicing</span>
+                            <span>
+                                @if ($facility->next_maintenance_at)
+                                    {{ $facility->next_maintenance_at->lt(today()) ? 'Overdue since ' : 'Until ' }}{{ $facility->next_maintenance_at->format('M d') }}
+                                @else
+                                    —
+                                @endif
+                            </span>
                         @else
-                            <span>Next maintenance</span><span>{{ $facility->next_maintenance_at?->format('M d') ?? '—' }}</span>
+                            <span>{{ $facility->next_maintenance_at?->lt(today()) ? 'Maintenance overdue' : 'Next maintenance' }}</span>
+                            <span>{{ $facility->next_maintenance_at?->format('M d') ?? '—' }}</span>
                         @endif
                     </div>
                 </div>
@@ -119,9 +131,10 @@
                                 @error('hourly_rate') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Utilisation (%)</label>
+                                <label class="form-label small fw-semibold">Reported utilisation (%)</label>
                                 <input type="number" min="0" max="100" class="form-control @error('utilisation_percent') is-invalid @enderror" wire:model="utilisation_percent">
                                 @error('utilisation_percent') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                <div class="form-text">Manually maintained; not calculated from bookings.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold">Status</label>

@@ -47,6 +47,15 @@ return [
             'report' => false,
         ],
 
+        'homepage' => [
+            'driver' => 'local',
+            'root' => public_path('images/stadium'),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/images/stadium',
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

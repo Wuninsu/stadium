@@ -3,6 +3,7 @@
 namespace App\Livewire\Public;
 
 use App\Models\ContactMessage;
+use App\Models\Event;
 use App\Models\Facility;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -42,6 +43,8 @@ class ContactPage extends Component
     {
         return view('livewire.public.contact-page', [
             'facilityCount' => Facility::count(),
+            'mainPitchCapacity' => Facility::where('slug', 'main-pitch')->value('capacity'),
+            'eventsThisYear' => Event::whereYear('date', now()->year)->count(),
         ])->layout('layouts.main', ['title' => 'About & Contact']);
     }
 }

@@ -6,9 +6,8 @@ use App\Models\Booking;
 use App\Models\Event;
 use App\Models\Facility;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
-class ReportsPage extends Component
+class ReportsPage extends AdminPage
 {
     #[Url]
     public string $period = '6m';
@@ -34,44 +33,48 @@ class ReportsPage extends Component
         $rangeStart = $months->first()->copy()->startOfMonth();
         $rangeEnd = $months->last()->copy()->endOfMonth();
 
-        $bookingsInRange = fn () => Booking::whereBetween('date', [$rangeStart, $rangeEnd])->where('status', '!=', 'cancelled');
+        $bookingsInRange = fn () => Booking::whereBetween('date', [$rangeStart, $rangeEnd])
+            ->whereIn('status', ['pending', 'confirmed']);
         $eventsInRange = fn () => Event::whereBetween('date', [$rangeStart->toDateString(), $rangeEnd->toDateString()]);
 
         $facilities = Facility::orderBy('id')->get();
-        $revenueByFacility = $facilities->map(function ($facility) use ($months) {
+        $bookingAmountsByFacility = $facilities->map(function ($facility) use ($months) {
             return $months->map(function ($month) use ($facility) {
                 return (float) Booking::where('facility_id', $facility->id)
                     ->whereBetween('date', [$month, $month->copy()->endOfMonth()])
-                    ->where('status', '!=', 'cancelled')
+                    ->whereIn('status', ['pending', 'confirmed'])
                     ->sum('amount');
             })->values();
         });
 
         $purposeSplit = $bookingsInRange()->selectRaw('purpose, count(*) as total')->groupBy('purpose')->pluck('total', 'purpose');
 
-        $attendanceTrend = $months->map(function ($month) {
+        $ticketSalesTrend = $months->map(function ($month) {
             return (int) Event::whereBetween('date', [$month, $month->copy()->endOfMonth()])->sum('tickets_sold');
         });
 
         $topEvents = $eventsInRange()->get()
-            ->map(fn ($event) => $event->setAttribute('estimated_revenue', $event->tickets_sold * (float) $event->ticket_price))
-            ->sortByDesc('estimated_revenue')
+            ->map(fn ($event) => $event->setAttribute(
+                'estimated_ticket_value',
+                $event->ticket_price === null ? null : $event->tickets_sold * (float) $event->ticket_price,
+            ))
+            ->sortByDesc('estimated_ticket_value')
             ->take(5);
 
-        $totalRevenue = (float) $bookingsInRange()->sum('amount');
-        $totalBookings = $bookingsInRange()->count();
+        $totalBookingAmount = (float) $bookingsInRange()->sum('amount');
+        $bookingCount = $bookingsInRange()->count();
 
         return view('livewire.admin.reports-page', [
             'monthLabels' => $monthLabels,
-            'revenueByFacility' => $revenueByFacility,
+            'bookingAmountsByFacility' => $bookingAmountsByFacility,
             'facilities' => $facilities,
             'purposeSplit' => $purposeSplit,
-            'attendanceTrend' => $attendanceTrend,
+            'ticketSalesTrend' => $ticketSalesTrend,
             'topEvents' => $topEvents,
-            'totalRevenue' => $totalRevenue,
-            'totalAttendance' => (int) $eventsInRange()->sum('tickets_sold'),
-            'eventsHosted' => $eventsInRange()->count(),
-            'avgBookingValue' => $totalBookings > 0 ? $totalRevenue / $totalBookings : 0,
+            'totalBookingAmount' => $totalBookingAmount,
+            'recordedTicketsSold' => (int) $eventsInRange()->sum('tickets_sold'),
+            'eventsScheduled' => $eventsInRange()->count(),
+            'averageBookingAmount' => $bookingCount > 0 ? $totalBookingAmount / $bookingCount : 0,
         ])->layout('layouts.app', [
             'title' => 'Reports & Analytics',
             'searchPlaceholder' => 'Search reports…',

@@ -14,18 +14,19 @@ use App\Models\Staff;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Seeds the literal sample data shown throughout public/project-ui/*.html
- * so every admin/public screen matches the reference out of the box.
+ * Seeds the sample data shown throughout public/project-ui/*.html plus
+ * historical bookings for dashboard charts and booking-list pagination.
  */
 class StadiumSeeder extends Seeder
 {
     public function run(): void
     {
         $admin = User::updateOrCreate(
-            ['email' => 'y.alhassan@aliumahamastadium.gh'],
+            ['email' => 'alhassan@aliumahamastadium.gh'],
             [
                 'name' => 'Yakubu Alhassan',
                 'first_name' => 'Yakubu',
@@ -39,7 +40,7 @@ class StadiumSeeder extends Seeder
         );
 
         $ticketingLead = User::updateOrCreate(
-            ['email' => 'k.mensah@aliumahamastadium.gh'],
+            ['email' => 'mensah@aliumahamastadium.gh'],
             [
                 'name' => 'Kofi Mensah',
                 'first_name' => 'Kofi',
@@ -52,7 +53,7 @@ class StadiumSeeder extends Seeder
         );
 
         $headGroundskeeper = User::updateOrCreate(
-            ['email' => 'f.mohammed@aliumahamastadium.gh'],
+            ['email' => 'mohammed@aliumahamastadium.gh'],
             [
                 'name' => 'Fati Mohammed',
                 'first_name' => 'Fati',
@@ -270,7 +271,37 @@ class StadiumSeeder extends Seeder
             ['BK-2204', 'Regional Assembly', $conferenceSuite->id, now()->addDays(1)->toDateString(), '10:00', '13:00', 'private_function', 4000, 'cancelled'],
             ['BK-2205', 'Tamale Senior High', $athleticsTrack->id, now()->addDays(23)->toDateString(), '10:00', '13:00', 'community_event', 1500, 'pending'],
         ];
+
+        $historicalBookings = [
+            ['BK-2206', 'North Star Football Club', $mainPitch->id, 5, 2, '10:00', '12:00', 'league_fixture', 9000, 'confirmed'],
+            ['BK-2207', 'Tamale Sports Academy', $trainingAnnex->id, 5, 8, '14:00', '16:00', 'training', 1800, 'pending'],
+            ['BK-2208', 'Northern Schools Sports Council', $athleticsTrack->id, 5, 15, '08:00', '12:00', 'community_event', 3500, 'cancelled'],
+            ['BK-2209', 'Savelugu District Assembly', $conferenceSuite->id, 4, 3, '09:00', '12:00', 'private_function', 2800, 'confirmed'],
+            ['BK-2210', 'Ghana Education Service', $athleticsTrack->id, 4, 10, '08:00', '12:00', 'community_event', 4200, 'pending'],
+            ['BK-2211', 'Tamale United Supporters Club', $mainPitch->id, 4, 17, '15:00', '17:00', 'community_event', 2200, 'confirmed'],
+            ['BK-2212', 'Northern Regional Athletics', $athleticsTrack->id, 3, 2, '09:00', '12:00', 'community_event', 5100, 'cancelled'],
+            ['BK-2213', 'Kumbungu Youth Sports', $trainingAnnex->id, 3, 9, '15:00', '17:00', 'training', 1600, 'confirmed'],
+            ['BK-2214', 'Northern Region Media', $conferenceSuite->id, 3, 18, '10:00', '12:00', 'private_function', 3300, 'pending'],
+            ['BK-2215', 'Ghana Football Association', $mainPitch->id, 2, 5, '15:00', '17:00', 'league_fixture', 12000, 'confirmed'],
+            ['BK-2216', 'Tamale Girls Athletics', $athleticsTrack->id, 2, 12, '08:00', '11:00', 'community_event', 2600, 'cancelled'],
+            ['BK-2217', 'Fuo United Academy', $trainingAnnex->id, 2, 20, '14:00', '16:00', 'training', 1900, 'confirmed'],
+            ['BK-2218', 'Tamale Polytechnic', $conferenceSuite->id, 1, 3, '09:00', '12:00', 'private_function', 3800, 'pending'],
+            ['BK-2219', 'Northern Province Sports', $athleticsTrack->id, 1, 13, '08:00', '12:00', 'community_event', 4400, 'confirmed'],
+            ['BK-2220', 'Tamale City Football Club', $mainPitch->id, 1, 22, '15:00', '17:00', 'league_fixture', 10500, 'confirmed'],
+            ['BK-2221', 'Aliu Mahama Youth Sports', $trainingAnnex->id, 0, 0, '14:00', '16:00', 'training', 1700, 'confirmed'],
+        ];
+
+        foreach ($historicalBookings as [$ref, $org, $facilityId, $monthsAgo, $dayOffset, $start, $end, $purpose, $amount, $status]) {
+            $date = now()->subMonthsNoOverflow($monthsAgo)->startOfMonth()->addDays($dayOffset)->toDateString();
+            $bookings[] = [$ref, $org, $facilityId, $date, $start, $end, $purpose, $amount, $status];
+        }
+
         foreach ($bookings as [$ref, $org, $facilityId, $date, $start, $end, $purpose, $amount, $status]) {
+            $createdAt = Carbon::parse($date)->subDays(14);
+            if ($createdAt->isFuture()) {
+                $createdAt = now();
+            }
+
             Booking::create([
                 'booking_ref' => $ref,
                 'user_id' => null,
@@ -287,6 +318,8 @@ class StadiumSeeder extends Seeder
                 'notes' => null,
                 'amount' => $amount,
                 'status' => $status,
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
             ]);
         }
 

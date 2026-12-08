@@ -4,9 +4,8 @@ namespace App\Livewire\Admin;
 
 use App\Models\Staff;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
-class StaffPage extends Component
+class StaffPage extends AdminPage
 {
     #[Url]
     public string $department = 'All';

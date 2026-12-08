@@ -34,6 +34,15 @@ class Booking extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function canTransitionTo(string $status): bool
+    {
+        return match ($this->status) {
+            'pending' => in_array($status, ['confirmed', 'cancelled'], true),
+            'confirmed' => $status === 'cancelled',
+            default => false,
+        };
+    }
+
     public static function generateReference(): string
     {
         return 'BK-' . str_pad((string) (static::max('id') + 1), 4, '0', STR_PAD_LEFT);

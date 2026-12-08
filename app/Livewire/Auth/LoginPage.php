@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Support\AdminAccess;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -16,8 +17,19 @@ class LoginPage extends Component
 
     public bool $remember = false;
 
+    public function mount()
+    {
+        if ($user = Auth::user()) {
+            return redirect()->route(AdminAccess::landingRoute($user));
+        }
+    }
+
     public function login()
     {
+        if ($user = Auth::user()) {
+            return redirect()->route(AdminAccess::landingRoute($user));
+        }
+
         $this->validate();
 
         if (! Auth::attempt(['email' => $this->email, 'password' => $this->password], $this->remember)) {
@@ -28,7 +40,13 @@ class LoginPage extends Component
 
         request()->session()->regenerate();
 
-        return redirect()->intended(route('admin'));
+        $user = Auth::user();
+
+        if (AdminAccess::allows($user, 'full')) {
+            return redirect()->intended(route('admin'));
+        }
+
+        return redirect()->route(AdminAccess::landingRoute($user));
     }
 
     public function render()

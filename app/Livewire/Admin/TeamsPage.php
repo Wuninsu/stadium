@@ -4,9 +4,8 @@ namespace App\Livewire\Admin;
 
 use App\Models\Player;
 use App\Models\Team;
-use Livewire\Component;
 
-class TeamsPage extends Component
+class TeamsPage extends AdminPage
 {
     public ?int $selectedTeamId = null;
 

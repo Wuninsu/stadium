@@ -8,14 +8,22 @@
         <a href="{{ route('login') }}" class="btn btn-pitch rounded-3 px-4">Continue to Sign In</a>
     @else
         <h3 class="fw-bold mb-1">Enter verification code</h3>
-        <p class="text-secondary mb-4">We sent a 6-digit code to
+        <p class="text-secondary mb-4">A 6-digit verification code is required for
             <span class="fw-semibold text-ink">{{ $maskedEmail ?? 'your email' }}</span>
         </p>
+
+        @if (session('otp_delivery_error'))
+            <div class="alert alert-warning" role="alert">{{ session('otp_delivery_error') }}</div>
+        @endif
+        @if (session('otp_delivery_sent'))
+            <div class="alert alert-success" role="status">{{ session('otp_delivery_sent') }}</div>
+        @endif
+        @error('delivery') <div class="small text-danger mb-3">{{ $message }}</div> @enderror
 
         <form wire:submit="verify">
             <div class="d-flex gap-2 justify-content-between mb-4">
                 @foreach ($digits as $i => $digit)
-                    <input type="text" inputmode="numeric" maxlength="1" class="otp-input" wire:model="digits.{{ $i }}">
+                    <input type="text" inputmode="numeric" maxlength="1" aria-label="Verification code digit {{ $i + 1 }}" class="otp-input" wire:model="digits.{{ $i }}">
                 @endforeach
             </div>
             @error('code') <div class="small text-danger mb-3">{{ $message }}</div> @enderror

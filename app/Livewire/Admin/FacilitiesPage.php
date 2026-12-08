@@ -4,11 +4,13 @@ namespace App\Livewire\Admin;
 
 use App\Models\Facility;
 use App\Models\FacilityMaintenanceLog;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Livewire\Component;
 
-class FacilitiesPage extends Component
+class FacilitiesPage extends AdminPage
 {
+    protected string $accessArea = 'facilities';
+
     protected array $typeIcons = [
         'pitch' => 'fa-solid fa-futbol',
         'track' => 'fa-solid fa-person-running',
@@ -103,7 +105,27 @@ class FacilitiesPage extends Component
 
     public function deleteFacility(int $facilityId)
     {
-        Facility::whereKey($facilityId)->delete();
+        $this->resetValidation('facilityDeletion');
+
+        $deleted = DB::transaction(function () use ($facilityId) {
+            $facility = Facility::query()->lockForUpdate()->findOrFail($facilityId);
+
+            if (
+                $facility->bookings()->exists()
+                || $facility->events()->exists()
+                || $facility->maintenanceLogs()->exists()
+            ) {
+                return false;
+            }
+
+            $facility->delete();
+
+            return true;
+        });
+
+        if (! $deleted) {
+            $this->addError('facilityDeletion', 'Facilities with booking, event, or maintenance history cannot be deleted.');
+        }
     }
 
     public function createLog()
@@ -128,13 +150,20 @@ class FacilitiesPage extends Component
             'log_scheduled_at' => 'scheduled date',
         ]);
 
-        FacilityMaintenanceLog::create([
-            'facility_id' => $this->log_facility_id,
-            'task' => $this->log_task,
-            'assigned_to' => $this->log_assigned_to,
-            'scheduled_at' => $this->log_scheduled_at,
-            'status' => $this->log_status,
-        ]);
+        DB::transaction(function () {
+            $facility = Facility::query()
+                ->whereKey($this->log_facility_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            FacilityMaintenanceLog::create([
+                'facility_id' => $facility->id,
+                'task' => $this->log_task,
+                'assigned_to' => $this->log_assigned_to,
+                'scheduled_at' => $this->log_scheduled_at,
+                'status' => $this->log_status,
+            ]);
+        });
 
         $this->reset(['log_facility_id', 'log_task', 'log_assigned_to', 'log_scheduled_at', 'log_status']);
         $this->dispatch('hide-modal', id: 'maintenanceModal');

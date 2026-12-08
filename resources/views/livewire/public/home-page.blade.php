@@ -1,5 +1,60 @@
 <div>
-    <header class="hero">
+    <header class="hero home-hero">
+        @if ($homepageSlides->isNotEmpty())
+            @php($activeSlide = $homepageSlides->first())
+            <div class="home-hero__gallery" data-home-hero-slider role="region" aria-roledescription="carousel" aria-label="Aliu Mahama Stadium photo gallery">
+                <div class="home-hero__slides" aria-live="off">
+                    @foreach ($homepageSlides as $slide)
+                        <figure
+                            class="home-hero__slide {{ $loop->first ? 'is-active' : '' }}"
+                            data-hero-slide
+                            data-caption="{{ $slide->caption }}"
+                            data-credit-name="{{ $slide->credit_name }}"
+                            data-credit-url="{{ $slide->credit_url }}"
+                            data-license-name="{{ $slide->license_name }}"
+                            data-license-url="{{ $slide->license_url }}"
+                            role="group"
+                            aria-roledescription="slide"
+                            aria-label="Slide {{ $loop->iteration }} of {{ $homepageSlides->count() }}: {{ $slide->caption }}"
+                            aria-hidden="{{ $loop->first ? 'false' : 'true' }}"
+                        >
+                            <img src="{{ $slide->image_url }}" alt="{{ $slide->alt_text }}" @if ($loop->first) fetchpriority="high" @endif loading="eager" decoding="async">
+                        </figure>
+                    @endforeach
+                </div>
+                <div class="home-hero__photo-meta">
+                    <span class="home-hero__photo-caption" data-hero-caption>{{ $activeSlide->caption }}</span>
+                    <span class="home-hero__photo-credit">
+                        <a data-hero-credit-link href="{{ $activeSlide->credit_url }}" target="_blank" rel="noopener noreferrer">Photo by {{ $activeSlide->credit_name }}</a>
+                        <span aria-hidden="true">&middot;</span>
+                        <a data-hero-license-link href="{{ $activeSlide->license_url }}" target="_blank" rel="noopener noreferrer">{{ $activeSlide->license_name }}</a>
+                    </span>
+                </div>
+                <div class="home-hero__controls" role="group" aria-label="Photo slideshow controls">
+                    <button type="button" class="home-hero__control" data-hero-previous aria-label="Previous photo">
+                        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <div class="home-hero__indicators" role="group" aria-label="Choose a stadium photo">
+                        @foreach ($homepageSlides as $slide)
+                            <button
+                                type="button"
+                                class="home-hero__indicator {{ $loop->first ? 'is-active' : '' }}"
+                                data-hero-to="{{ $loop->index }}"
+                                aria-label="Show photo {{ $loop->iteration }} of {{ $homepageSlides->count() }}"
+                                @if ($loop->first) aria-current="true" @endif
+                            ></button>
+                        @endforeach
+                    </div>
+                    <button type="button" class="home-hero__control" data-hero-next aria-label="Next photo">
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="home-hero__control" data-hero-toggle aria-label="Pause slideshow" aria-pressed="false">
+                        <i class="bi bi-pause-fill" data-hero-pause-icon aria-hidden="true"></i>
+                        <i class="bi bi-play-fill" data-hero-play-icon aria-hidden="true" hidden></i>
+                    </button>
+                </div>
+            </div>
+        @endif
         <div class="container position-relative py-5 py-lg-6" style="z-index:2;">
             <div class="row align-items-center py-4">
                 <div class="col-lg-6">
@@ -8,7 +63,11 @@
                         Where the Northern Region <span class="text-flood">comes to compete.</span>
                     </h1>
                     <p class="fs-5 mb-4" style="color:rgba(255,255,255,.8);">
-                        A {{ number_format($seatingCapacity) }}-seat capacity stadium hosting Ghana Premier League fixtures, regional athletics,
+                        @if ($seatingCapacity !== null)
+                            A {{ number_format($seatingCapacity) }}-seat capacity stadium hosting Ghana Premier League fixtures, regional athletics,
+                        @else
+                            A stadium hosting Ghana Premier League fixtures, regional athletics,
+                        @endif
                         concerts and community sport. Book pitches, track fixtures and manage events in one place.
                     </p>
                     <div class="d-flex flex-wrap gap-3">
@@ -21,20 +80,29 @@
                     <div class="scoreboard">
                         <div class="d-flex align-items-center justify-content-between px-2 pb-3 mb-2" style="border-bottom:1px dashed rgba(255,255,255,.15);">
                             <span class="font-mono text-white-50 small">MATCH DAY STATUS</span>
-                            <span class="badge bg-flood text-dark fw-bold"><i class="bi bi-broadcast me-1"></i>LIVE FEED</span>
+                            <span class="badge bg-flood text-dark fw-bold"><i class="bi bi-broadcast me-1"></i>STADIUM OVERVIEW</span>
                         </div>
                         <div class="row g-0">
                             <div class="col-4 seg">
-                                <div class="digits" data-count="{{ $seatingCapacity }}">0</div>
+                                @if ($seatingCapacity !== null)
+                                    <div class="digits" data-count="{{ $seatingCapacity }}">0</div>
+                                @else
+                                    <div class="digits">N/A</div>
+                                @endif
                                 <div class="cap">Seating capacity</div>
                             </div>
                             <div class="col-4 seg">
-                                <div class="digits" data-count="48">0</div>
-                                <div class="cap">Fixtures / year</div>
+                                <div class="digits" data-count="{{ $fixturesThisYear }}">0</div>
+                                <div class="cap">Events &amp; fixtures this year</div>
                             </div>
                             <div class="col-4 seg">
-                                <div class="digits" data-count="96" data-suffix="%">0</div>
-                                <div class="cap">Pitch availability</div>
+                                @if ($totalPitches > 0)
+                                    <div class="digits">{{ $operationalPitches }}/{{ $totalPitches }}</div>
+                                    <div class="cap">Operational pitches</div>
+                                @else
+                                    <div class="digits">N/A</div>
+                                    <div class="cap">Pitch status unavailable</div>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -76,7 +144,7 @@
                 <a href="{{ route('events') }}" class="btn btn-outline-pitch rounded-3">See full calendar <i class="bi bi-arrow-right ms-1"></i></a>
             </div>
             <div class="row g-4">
-                @foreach ($upcomingEvents as $event)
+                @forelse ($upcomingEvents as $event)
                     <div class="col-lg-4">
                         <div class="event-card">
                             <div class="d-flex align-items-center gap-3 p-3">
@@ -89,7 +157,13 @@
                             </div>
                         </div>
                     </div>
-                @endforeach
+                @empty
+                    <div class="col-12">
+                        <div class="event-card text-center text-secondary p-4">
+                            No upcoming fixtures or events are currently scheduled.
+                        </div>
+                    </div>
+                @endforelse
             </div>
         </div>
     </section>

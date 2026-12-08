@@ -21,6 +21,31 @@
     ];
 
     $user = auth()->user();
+    $allowedRoutes = match (true) {
+        $user?->role !== 'customer' && $user?->access_level === 'full' => [
+            'admin',
+            'admin.bookings',
+            'admin.events',
+            'admin.facilities',
+            'admin.teams',
+            'admin.staff',
+            'admin.reports',
+            'admin.settings',
+        ],
+        $user?->role !== 'customer' && $user?->access_level === 'bookings_only' => ['admin.bookings'],
+        $user?->role !== 'customer' && $user?->access_level === 'facilities_only' => ['admin.facilities'],
+        default => [],
+    };
+    foreach ($navSections as $section => $items) {
+        $navSections[$section] = array_values(array_filter(
+            $items,
+            fn (array $item) => in_array($item['route'], $allowedRoutes, true)
+        ));
+        if ($navSections[$section] === []) {
+            unset($navSections[$section]);
+        }
+    }
+
     $displayName = $user->name ?? 'Yakubu Alhassan';
     $displayRole = $user?->role ? $user->role_label : 'Facilities Manager';
     $avatarUrl = 'https://ui-avatars.com/api/?name=' . urlencode($displayName) . '&background=FFC72C&color=063D2C&bold=true';

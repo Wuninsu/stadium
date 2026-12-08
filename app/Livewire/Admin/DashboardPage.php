@@ -5,13 +5,12 @@ namespace App\Livewire\Admin;
 use App\Models\Booking;
 use App\Models\Event;
 use App\Models\Facility;
-use Livewire\Component;
 
-class DashboardPage extends Component
+class DashboardPage extends AdminPage
 {
-    protected function trend(int $current, int $previous): array
+    protected function trend(int|float $current, int|float $previous): array
     {
-        if ($previous === 0) {
+        if ($previous === 0 || $previous === 0.0) {
             return $current > 0 ? ['dir' => 'up', 'text' => 'New this month'] : ['dir' => 'up', 'text' => 'No activity yet'];
         }
 
@@ -29,7 +28,7 @@ class DashboardPage extends Component
 
         return response()->streamDownload(function () {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Reference', 'Organisation', 'Contact', 'Email', 'Facility', 'Date', 'Start', 'End', 'Purpose', 'Attendance', 'Amount (GHS)', 'Status']);
+            fputcsv($out, ['Reference', 'Organisation', 'Contact', 'Email', 'Facility', 'Date', 'Start', 'End', 'Purpose', 'Expected attendance', 'Amount (GHS)', 'Status']);
 
             Booking::with('facility')->orderBy('date')->chunk(200, function ($bookings) use ($out) {
                 foreach ($bookings as $booking) {
@@ -60,41 +59,52 @@ class DashboardPage extends Component
         $lastMonthStart = now()->subMonthNoOverflow()->startOfMonth();
         $lastMonthEnd = now()->subMonthNoOverflow()->endOfMonth();
 
-        $bookingsThisMonth = Booking::whereBetween('date', [$monthStart, now()->endOfMonth()])->count();
-        $bookingsLastMonth = Booking::whereBetween('date', [$lastMonthStart, $lastMonthEnd])->count();
+        $bookingsThisMonth = Booking::whereBetween('date', [$monthStart, now()->endOfMonth()])
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->count();
+        $bookingsLastMonth = Booking::whereBetween('date', [$lastMonthStart, $lastMonthEnd])
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->count();
 
-        $revenueThisMonth = (float) Booking::whereBetween('date', [$monthStart, now()->endOfMonth()])->where('status', '!=', 'cancelled')->sum('amount');
-        $revenueLastMonth = (float) Booking::whereBetween('date', [$lastMonthStart, $lastMonthEnd])->where('status', '!=', 'cancelled')->sum('amount');
+        $bookingAmountThisMonth = (float) Booking::whereBetween('date', [$monthStart, now()->endOfMonth()])
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->sum('amount');
+        $bookingAmountLastMonth = (float) Booking::whereBetween('date', [$lastMonthStart, $lastMonthEnd])
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->sum('amount');
 
         $upcomingFixtures = Event::where('date', '>=', now()->toDateString())->count();
 
-        $mainPitchUtilisation = (int) (Facility::where('slug', 'main-pitch')->value('utilisation_percent') ?? 0);
+        $mainPitchUtilisation = Facility::where('slug', 'main-pitch')->value('utilisation_percent');
 
-        // Revenue & bookings trend, last 6 months including current.
+        // Booking amounts and active booking counts, last 6 months including current.
         $months = collect(range(5, 0))->map(fn ($i) => now()->subMonthsNoOverflow($i)->startOfMonth());
-        $revenueSeries = $months->map(function ($month) {
+        $bookingAmountSeries = $months->map(function ($month) {
             return (float) Booking::whereBetween('date', [$month, $month->copy()->endOfMonth()])
-                ->where('status', '!=', 'cancelled')
+                ->whereIn('status', ['pending', 'confirmed'])
                 ->sum('amount');
         });
         $bookingsSeries = $months->map(function ($month) {
-            return Booking::whereBetween('date', [$month, $month->copy()->endOfMonth()])->count();
+            return Booking::whereBetween('date', [$month, $month->copy()->endOfMonth()])
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->count();
         });
 
-        // Facility usage split (by booking count).
-        $usage = Facility::withCount('bookings')->orderBy('id')->get();
+        $activeBookingsByFacility = Facility::withCount([
+            'bookings as active_bookings_count' => fn ($query) => $query->whereIn('status', ['pending', 'confirmed']),
+        ])->orderBy('id')->get();
 
         return view('livewire.admin.dashboard-page', [
             'stats' => [
-                'bookings' => ['value' => $bookingsThisMonth, 'trend' => $this->trend($bookingsThisMonth, $bookingsLastMonth)],
-                'revenue' => ['value' => $revenueThisMonth, 'trend' => $this->trend((int) $revenueThisMonth, (int) $revenueLastMonth)],
+                'active_bookings' => ['value' => $bookingsThisMonth, 'trend' => $this->trend($bookingsThisMonth, $bookingsLastMonth)],
+                'booking_amount' => ['value' => $bookingAmountThisMonth, 'trend' => $this->trend($bookingAmountThisMonth, $bookingAmountLastMonth)],
                 'fixtures' => ['value' => $upcomingFixtures],
-                'utilisation' => ['value' => $mainPitchUtilisation],
+                'utilisation' => ['value' => $mainPitchUtilisation === null ? null : (int) $mainPitchUtilisation],
             ],
             'chartLabels' => $months->map(fn ($m) => $m->format('M'))->values(),
-            'revenueSeries' => $revenueSeries->values(),
+            'bookingAmountSeries' => $bookingAmountSeries->values(),
             'bookingsSeries' => $bookingsSeries->values(),
-            'usageFacilities' => $usage,
+            'activeBookingsByFacility' => $activeBookingsByFacility,
             'recentBookings' => Booking::with('facility')->latest('created_at')->take(4)->get(),
             'upcomingEvents' => Event::with('facility')->where('date', '>=', now()->toDateString())->orderBy('date')->take(4)->get(),
         ])->layout('layouts.app', [

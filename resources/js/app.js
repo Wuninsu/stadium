@@ -13,7 +13,7 @@ window.Chart = Chart;
  * Ported verbatim from public/project-ui/*.html (previously duplicated
  * inline in every reference page) so every Blade page shares one copy.
  */
-function initStadiumUi() {
+function initStadiumPageUi() {
     /* ---------------- Sidebar collapse (desktop) + off-canvas (mobile) ---------------- */
     var sidebar = document.getElementById('appSidebar');
     var toggleBtn = document.getElementById('sidebarToggle');
@@ -38,23 +38,6 @@ function initStadiumUi() {
             sidebar.classList.remove('mobile-open');
             backdrop.classList.remove('show');
         });
-    }
-
-    /* ---------------- Public navbar toggler icon swap ---------------- */
-    var navToggler = document.querySelector('.navbar-toggler');
-    if (navToggler && !navToggler.dataset.bound) {
-        navToggler.dataset.bound = '1';
-        var navTarget = document.querySelector(navToggler.getAttribute('data-bs-target'));
-        if (navTarget) {
-            navTarget.addEventListener('shown.bs.collapse', function () {
-                var icon = navToggler.querySelector('i');
-                if (icon) icon.className = 'bi bi-x-lg';
-            });
-            navTarget.addEventListener('hidden.bs.collapse', function () {
-                var icon = navToggler.querySelector('i');
-                if (icon) icon.className = 'bi bi-list fs-3';
-            });
-        }
     }
 
     /* ---------------- Animated scoreboard / stat counters ---------------- */
@@ -141,9 +124,13 @@ function initStadiumUi() {
             if (target.type === 'password') {
                 target.type = 'text';
                 if (icon) icon.className = 'bi bi-eye-slash';
+                btn.setAttribute('aria-label', 'Hide password');
+                btn.setAttribute('aria-pressed', 'true');
             } else {
                 target.type = 'password';
                 if (icon) icon.className = 'bi bi-eye';
+                btn.setAttribute('aria-label', 'Show password');
+                btn.setAttribute('aria-pressed', 'false');
             }
         });
     });
@@ -166,6 +153,157 @@ window.StadiumTheme = {
     ink600: '#4B615A',
     line: '#DDE7E0',
 };
+
+function initHomeHeroSlider() {
+    var slider = document.querySelector('[data-home-hero-slider]');
+    if (!slider || slider.dataset.bound) return;
+
+    var slides = Array.prototype.slice.call(slider.querySelectorAll('[data-hero-slide]'));
+    var indicators = Array.prototype.slice.call(slider.querySelectorAll('[data-hero-to]'));
+    var previous = slider.querySelector('[data-hero-previous]');
+    var next = slider.querySelector('[data-hero-next]');
+    var toggle = slider.querySelector('[data-hero-toggle]');
+    var pauseIcon = slider.querySelector('[data-hero-pause-icon]');
+    var playIcon = slider.querySelector('[data-hero-play-icon]');
+    var caption = slider.querySelector('[data-hero-caption]');
+    var credit = slider.querySelector('[data-hero-credit-link]');
+    var license = slider.querySelector('[data-hero-license-link]');
+
+    if (slides.length < 2 || !toggle || !caption || !credit || !license) return;
+
+    slider.dataset.bound = '1';
+
+    var activeIndex = slides.findIndex(function (slide) {
+        return slide.classList.contains('is-active');
+    });
+    var paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var pointerPaused = false;
+    var focusPaused = false;
+    var timer = null;
+
+    function updatePausedState() {
+        toggle.setAttribute('aria-label', paused ? 'Play slideshow' : 'Pause slideshow');
+        toggle.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        if (pauseIcon) pauseIcon.hidden = paused;
+        if (playIcon) playIcon.hidden = !paused;
+    }
+
+    function updateTimer() {
+        var shouldPlay = !paused && !pointerPaused && !focusPaused && !document.hidden;
+
+        if (shouldPlay && timer === null) {
+            timer = window.setInterval(function () {
+                showSlide(activeIndex + 1);
+            }, 6000);
+        } else if (!shouldPlay && timer !== null) {
+            window.clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    function showSlide(index) {
+        activeIndex = (index + slides.length) % slides.length;
+
+        slides.forEach(function (slide, slideIndex) {
+            var isActive = slideIndex === activeIndex;
+            slide.classList.toggle('is-active', isActive);
+            slide.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+        });
+
+        indicators.forEach(function (indicator, indicatorIndex) {
+            var isActive = indicatorIndex === activeIndex;
+            indicator.classList.toggle('is-active', isActive);
+            if (isActive) {
+                indicator.setAttribute('aria-current', 'true');
+            } else {
+                indicator.removeAttribute('aria-current');
+            }
+        });
+
+        caption.textContent = slides[activeIndex].dataset.caption;
+        credit.textContent = 'Photo by ' + slides[activeIndex].dataset.creditName;
+        credit.href = slides[activeIndex].dataset.creditUrl;
+        license.textContent = slides[activeIndex].dataset.licenseName;
+        license.href = slides[activeIndex].dataset.licenseUrl;
+    }
+
+    function pauseForManualControl() {
+        paused = true;
+        pointerPaused = false;
+        focusPaused = false;
+        updatePausedState();
+        updateTimer();
+    }
+
+    indicators.forEach(function (indicator) {
+        indicator.addEventListener('click', function () {
+            pauseForManualControl();
+            showSlide(parseInt(indicator.dataset.heroTo, 10));
+        });
+    });
+
+    if (previous) {
+        previous.addEventListener('click', function () {
+            pauseForManualControl();
+            showSlide(activeIndex - 1);
+        });
+    }
+
+    if (next) {
+        next.addEventListener('click', function () {
+            pauseForManualControl();
+            showSlide(activeIndex + 1);
+        });
+    }
+
+    toggle.addEventListener('click', function () {
+        paused = !paused;
+        if (!paused) {
+            pointerPaused = false;
+            focusPaused = false;
+        }
+        updatePausedState();
+        updateTimer();
+    });
+
+    slider.addEventListener('mouseenter', function () {
+        pointerPaused = true;
+        updateTimer();
+    });
+    slider.addEventListener('mouseleave', function () {
+        pointerPaused = false;
+        updateTimer();
+    });
+    slider.addEventListener('focusin', function () {
+        focusPaused = true;
+        updateTimer();
+    });
+    slider.addEventListener('focusout', function (event) {
+        if (!slider.contains(event.relatedTarget)) {
+            focusPaused = false;
+            updateTimer();
+        }
+    });
+    document.addEventListener('visibilitychange', updateTimer);
+
+    function disposeWhenRemoved() {
+        if (slider.isConnected) return;
+        if (timer !== null) window.clearInterval(timer);
+        document.removeEventListener('visibilitychange', updateTimer);
+        document.removeEventListener('livewire:navigated', disposeWhenRemoved);
+    }
+
+    document.addEventListener('livewire:navigated', disposeWhenRemoved);
+
+    showSlide(activeIndex >= 0 ? activeIndex : 0);
+    updatePausedState();
+    updateTimer();
+}
+
+function initStadiumUi() {
+    initHomeHeroSlider();
+    initStadiumPageUi();
+}
 
 document.addEventListener('DOMContentLoaded', initStadiumUi);
 document.addEventListener('livewire:navigated', initStadiumUi);

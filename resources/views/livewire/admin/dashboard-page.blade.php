@@ -21,9 +21,9 @@
         <div class="col-sm-6 col-xl-3">
             <div class="stat-card">
                 <div>
-                    <div class="stat-value"><span data-count="{{ $stats['bookings']['value'] }}">0</span></div>
-                    <div class="stat-label">Bookings this month</div>
-                    <span class="stat-trend {{ $stats['bookings']['trend']['dir'] }} mt-2"><i class="bi bi-arrow-{{ $stats['bookings']['trend']['dir'] }}-short"></i>{{ $stats['bookings']['trend']['text'] }}</span>
+                    <div class="stat-value"><span data-count="{{ $stats['active_bookings']['value'] }}">0</span></div>
+                    <div class="stat-label">Active bookings this month</div>
+                    <span class="stat-trend {{ $stats['active_bookings']['trend']['dir'] }} mt-2"><i class="bi bi-arrow-{{ $stats['active_bookings']['trend']['dir'] }}-short"></i>{{ $stats['active_bookings']['trend']['text'] }}</span>
                 </div>
                 <div class="stat-icon" style="background:var(--pitch-100);color:var(--pitch-700);"><i class="bi bi-calendar-check"></i></div>
             </div>
@@ -31,9 +31,10 @@
         <div class="col-sm-6 col-xl-3">
             <div class="stat-card">
                 <div>
-                    <div class="stat-value">GH&#8373;<span data-count="{{ (int) $stats['revenue']['value'] }}">0</span></div>
-                    <div class="stat-label">Revenue this month</div>
-                    <span class="stat-trend {{ $stats['revenue']['trend']['dir'] }} mt-2"><i class="bi bi-arrow-{{ $stats['revenue']['trend']['dir'] }}-short"></i>{{ $stats['revenue']['trend']['text'] }}</span>
+                    <div class="stat-value">GH&#8373;<span data-count="{{ (int) $stats['booking_amount']['value'] }}">0</span></div>
+                    <div class="stat-label">Booking amount this month</div>
+                    <div class="small text-secondary mt-1">Not reconciled against payments</div>
+                    <span class="stat-trend {{ $stats['booking_amount']['trend']['dir'] }} mt-2"><i class="bi bi-arrow-{{ $stats['booking_amount']['trend']['dir'] }}-short"></i>{{ $stats['booking_amount']['trend']['text'] }}</span>
                 </div>
                 <div class="stat-icon" style="background:#FFF3D6;color:var(--flood-600);"><i class="bi bi-cash-coin"></i></div>
             </div>
@@ -51,9 +52,15 @@
         <div class="col-sm-6 col-xl-3">
             <div class="stat-card">
                 <div>
-                    <div class="stat-value"><span data-count="{{ $stats['utilisation']['value'] }}" data-suffix="%">0</span></div>
-                    <div class="stat-label">Pitch utilisation</div>
-                    <span class="stat-trend up mt-2"><i class="bi bi-graph-up-arrow"></i>Main Pitch</span>
+                    <div class="stat-value">
+                        @if ($stats['utilisation']['value'] !== null)
+                            <span data-count="{{ $stats['utilisation']['value'] }}" data-suffix="%">0</span>
+                        @else
+                            N/A
+                        @endif
+                    </div>
+                    <div class="stat-label">Reported pitch utilisation</div>
+                    <span class="small text-secondary mt-2 d-inline-block">{{ $stats['utilisation']['value'] === null ? 'No Main Pitch data' : 'Manually maintained on facility record' }}</span>
                 </div>
                 <div class="stat-icon" style="background:#FFF3D6;color:var(--flood-600);"><i class="bi bi-graph-up-arrow"></i></div>
             </div>
@@ -64,31 +71,31 @@
         <div class="col-lg-8">
             <div class="panel h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="panel-title mb-0">Revenue &amp; bookings</h6>
+                    <h6 class="panel-title mb-0">Booking amounts &amp; active bookings</h6>
                     <span class="small text-secondary">Last 6 months</span>
                 </div>
                 <div wire:ignore>
-                    <canvas id="revenueChart" height="110"
+                    <canvas id="bookingAmountChart" height="110"
                         data-labels="{{ $chartLabels->toJson() }}"
-                        data-revenue="{{ $revenueSeries->toJson() }}"
+                        data-booking-amount="{{ $bookingAmountSeries->toJson() }}"
                         data-bookings="{{ $bookingsSeries->toJson() }}"></canvas>
                 </div>
             </div>
         </div>
         <div class="col-lg-4">
             <div class="panel h-100">
-                <h6 class="panel-title mb-3">Facility usage split</h6>
+                <h6 class="panel-title mb-3">Active bookings by facility</h6>
                 <div wire:ignore>
                     <canvas id="usageChart" height="180"
-                        data-labels="{{ $usageFacilities->pluck('name')->toJson() }}"
-                        data-values="{{ $usageFacilities->pluck('bookings_count')->toJson() }}"></canvas>
+                        data-labels="{{ $activeBookingsByFacility->pluck('name')->toJson() }}"
+                        data-values="{{ $activeBookingsByFacility->pluck('active_bookings_count')->toJson() }}"></canvas>
                 </div>
                 <div class="d-flex flex-column gap-2 mt-3">
                     @php $dotColors = ['#0B6E4F', '#FFC72C', '#16A075', '#DDE7E0']; @endphp
-                    @foreach ($usageFacilities as $i => $facility)
+                    @foreach ($activeBookingsByFacility as $i => $facility)
                         <div class="d-flex justify-content-between small">
                             <span><i class="bi bi-circle-fill me-2" style="color:{{ $dotColors[$i % 4] }};"></i>{{ $facility->name }}</span>
-                            <span class="fw-semibold">{{ $facility->bookings_count }}</span>
+                            <span class="fw-semibold">{{ $facility->active_bookings_count }}</span>
                         </div>
                     @endforeach
                 </div>
@@ -158,17 +165,17 @@
         <script>
             (function () {
                 function boot() {
-                    var revCanvas = document.getElementById('revenueChart');
-                    if (revCanvas && window.Chart && !revCanvas.dataset.rendered) {
-                        revCanvas.dataset.rendered = '1';
+                    var bookingAmountCanvas = document.getElementById('bookingAmountChart');
+                    if (bookingAmountCanvas && window.Chart && !bookingAmountCanvas.dataset.rendered) {
+                        bookingAmountCanvas.dataset.rendered = '1';
                         var t = window.StadiumTheme;
-                        new Chart(revCanvas, {
+                        new Chart(bookingAmountCanvas, {
                             type: 'bar',
                             data: {
-                                labels: JSON.parse(revCanvas.dataset.labels),
+                                labels: JSON.parse(bookingAmountCanvas.dataset.labels),
                                 datasets: [
-                                    { label: 'Revenue (GH₵)', data: JSON.parse(revCanvas.dataset.revenue), backgroundColor: t.pitch700, borderRadius: 6, order: 2 },
-                                    { label: 'Bookings', data: JSON.parse(revCanvas.dataset.bookings), type: 'line', borderColor: t.flood400, backgroundColor: t.flood400, tension: .4, yAxisID: 'y1', order: 1, pointRadius: 3 }
+                                    { label: 'Booking amount (GH₵)', data: JSON.parse(bookingAmountCanvas.dataset.bookingAmount), backgroundColor: t.pitch700, borderRadius: 6, order: 2 },
+                                    { label: 'Active bookings', data: JSON.parse(bookingAmountCanvas.dataset.bookings), type: 'line', borderColor: t.flood400, backgroundColor: t.flood400, tension: .4, yAxisID: 'y1', order: 1, pointRadius: 3 }
                                 ]
                             },
                             options: {
@@ -183,15 +190,15 @@
                         });
                     }
 
-                    var usageCanvas = document.getElementById('usageChart');
-                    if (usageCanvas && window.Chart && !usageCanvas.dataset.rendered) {
-                        usageCanvas.dataset.rendered = '1';
+                    var bookingsByFacilityCanvas = document.getElementById('usageChart');
+                    if (bookingsByFacilityCanvas && window.Chart && !bookingsByFacilityCanvas.dataset.rendered) {
+                        bookingsByFacilityCanvas.dataset.rendered = '1';
                         var t = window.StadiumTheme;
-                        new Chart(usageCanvas, {
+                        new Chart(bookingsByFacilityCanvas, {
                             type: 'doughnut',
                             data: {
-                                labels: JSON.parse(usageCanvas.dataset.labels),
-                                datasets: [{ data: JSON.parse(usageCanvas.dataset.values), backgroundColor: [t.pitch700, t.flood400, t.pitch500, t.line], borderWidth: 0 }]
+                                labels: JSON.parse(bookingsByFacilityCanvas.dataset.labels),
+                                datasets: [{ data: JSON.parse(bookingsByFacilityCanvas.dataset.values), backgroundColor: [t.pitch700, t.flood400, t.pitch500, t.line], borderWidth: 0 }]
                             },
                             options: { cutout: '70%', plugins: { legend: { display: false } } }
                         });

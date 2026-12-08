@@ -5,11 +5,12 @@ namespace App\Livewire\Admin;
 use App\Models\Event;
 use App\Models\EventChecklistItem;
 use App\Models\Facility;
+use App\Services\FacilitySchedule;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Validate;
-use Livewire\Component;
 
-class EventsPage extends Component
+class EventsPage extends AdminPage
 {
     public int $month;
 
@@ -25,7 +26,7 @@ class EventsPage extends Component
     #[Validate('required|exists:facilities,id', as: 'facility')]
     public $new_facility_id = '';
 
-    #[Validate('required|date', as: 'date')]
+    #[Validate('required|date_format:Y-m-d|after_or_equal:today', as: 'date')]
     public string $new_date = '';
 
     #[Validate('required|date_format:H:i', as: 'start time')]
@@ -64,19 +65,35 @@ class EventsPage extends Component
     {
         $this->validate();
 
-        Event::create([
-            'title' => $this->new_title,
-            'type' => $this->new_type,
-            'facility_id' => $this->new_facility_id,
-            'date' => $this->new_date,
-            'start_time' => $this->new_start_time,
-            'end_time' => $this->new_end_time,
-            'expected_attendance' => $this->new_expected_attendance === '' ? null : $this->new_expected_attendance,
-            'ticket_price' => $this->new_ticket_price === '' ? null : $this->new_ticket_price,
-            'capacity' => Facility::find($this->new_facility_id)?->capacity,
-            'status' => 'prep',
-            'ticket_status' => 'open',
-        ]);
+        DB::transaction(function () {
+            $facility = Facility::query()
+                ->whereKey($this->new_facility_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            app(FacilitySchedule::class)->assertAvailable(
+                $facility,
+                $this->new_date,
+                $this->new_start_time,
+                $this->new_end_time,
+                'new_facility_id',
+                'new_date',
+            );
+
+            Event::create([
+                'title' => $this->new_title,
+                'type' => $this->new_type,
+                'facility_id' => $facility->id,
+                'date' => $this->new_date,
+                'start_time' => $this->new_start_time,
+                'end_time' => $this->new_end_time,
+                'expected_attendance' => $this->new_expected_attendance === '' ? null : $this->new_expected_attendance,
+                'ticket_price' => $this->new_ticket_price === '' ? null : $this->new_ticket_price,
+                'capacity' => $facility->capacity,
+                'status' => 'prep',
+                'ticket_status' => 'open',
+            ]);
+        });
 
         $this->resetEventForm();
         $this->dispatch('hide-modal', id: 'newEventModal');

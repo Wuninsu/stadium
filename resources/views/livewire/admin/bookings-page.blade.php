@@ -5,8 +5,19 @@
             <h3 class="fw-bold mb-0">Bookings</h3>
             <p class="text-secondary mb-0 small">Review, approve and manage all facility reservation requests.</p>
         </div>
-        <a href="{{ route('booking') }}" class="btn btn-flood rounded-3"><i class="bi bi-plus-lg me-1"></i>New Booking</a>
+        <button type="button" class="btn btn-flood rounded-3" wire:click="openCreateModal"><i class="bi bi-plus-lg me-1"></i>New Booking</button>
     </div>
+
+    @if ($successMessage)
+        <div class="alert alert-success alert-dismissible fade show" role="status">
+            {{ $successMessage }}
+            <button type="button" class="btn-close" aria-label="Dismiss" wire:click="$set('successMessage', null)"></button>
+        </div>
+    @endif
+
+    @error('bookingStatus')
+        <div class="alert alert-warning" role="alert">{{ $message }}</div>
+    @enderror
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
@@ -29,7 +40,7 @@
         </div>
         <div class="col-sm-6 col-xl-3">
             <div class="stat-card">
-                <div><div class="stat-value">GH&#8373;{{ number_format($revenueBooked / 1000, 1) }}k</div><div class="stat-label">Revenue booked</div></div>
+                <div><div class="stat-value">GH&#8373;{{ number_format($bookingAmount, 2) }}</div><div class="stat-label">Active booking amount</div></div>
                 <div class="stat-icon" style="background:#FFF3D6;color:var(--flood-600);"><i class="bi bi-receipt"></i></div>
             </div>
         </div>
@@ -56,14 +67,12 @@
             <table class="table table-modern align-middle">
                 <thead>
                     <tr>
-                        <th><input type="checkbox" class="form-check-input"></th>
                         <th>Booking ID</th><th>Organisation</th><th>Facility</th><th>Date &amp; Time</th><th>Purpose</th><th>Amount</th><th>Status</th><th></th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($bookings as $booking)
                         <tr>
-                            <td><input type="checkbox" class="form-check-input"></td>
                             <td class="font-mono small">{{ $booking->booking_ref }}</td>
                             <td>
                                 <div class="d-flex align-items-center gap-2">
@@ -97,7 +106,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="text-center text-secondary py-4">No bookings match that filter.</td></tr>
+                        <tr><td colspan="8" class="text-center text-secondary py-4">No bookings match that filter.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -106,6 +115,98 @@
         <div class="d-flex justify-content-between align-items-center mt-3">
             <span class="small text-secondary">Showing {{ $bookings->count() }} of {{ $counts['All'] }} bookings</span>
             {{ $bookings->links() }}
+        </div>
+    </div>
+
+    <div class="modal fade" id="createBookingModal" tabindex="-1" aria-labelledby="createBookingModalTitle" wire:ignore.self>
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content rounded-4" wire:submit="createBooking">
+                    <div class="modal-header border-0">
+                        <div>
+                            <h5 class="modal-title fw-bold" id="createBookingModalTitle">Create a booking</h5>
+                            <p class="small text-secondary mb-0">Add a pending facility reservation without leaving this page.</p>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="adminBookingFacility" class="form-label small fw-semibold">Facility</label>
+                                <select id="adminBookingFacility" class="form-select @error('facility_id') is-invalid @enderror" wire:model="facility_id">
+                                    <option value="">Select a facility...</option>
+                                    @foreach ($facilities as $facility)
+                                        <option value="{{ $facility->id }}" @disabled($facility->status === 'maintenance')>
+                                            {{ $facility->name }}{{ $facility->status === 'maintenance' ? ' - Under maintenance' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('facility_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="adminBookingDate" class="form-label small fw-semibold">Date</label>
+                                <input id="adminBookingDate" type="date" class="form-control @error('date') is-invalid @enderror" wire:model="date">
+                                @error('date') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-3">
+                                <label for="adminBookingStartTime" class="form-label small fw-semibold">Start time</label>
+                                <input id="adminBookingStartTime" type="time" class="form-control @error('start_time') is-invalid @enderror" wire:model="start_time">
+                                @error('start_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-3">
+                                <label for="adminBookingEndTime" class="form-label small fw-semibold">End time</label>
+                                <input id="adminBookingEndTime" type="time" class="form-control @error('end_time') is-invalid @enderror" wire:model="end_time">
+                                @error('end_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="adminBookingPurpose" class="form-label small fw-semibold">Purpose</label>
+                                <select id="adminBookingPurpose" class="form-select @error('purpose') is-invalid @enderror" wire:model="purpose">
+                                    <option value="league_fixture">League fixture</option>
+                                    <option value="training">Team training</option>
+                                    <option value="community_event">School / community event</option>
+                                    <option value="private_function">Private function</option>
+                                </select>
+                                @error('purpose') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="adminBookingAttendance" class="form-label small fw-semibold">Expected attendance</label>
+                                <input id="adminBookingAttendance" type="number" min="1" class="form-control @error('expected_attendance') is-invalid @enderror" wire:model="expected_attendance">
+                                @error('expected_attendance') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="adminBookingContactName" class="form-label small fw-semibold">Contact name</label>
+                                <input id="adminBookingContactName" type="text" class="form-control @error('contact_name') is-invalid @enderror" wire:model="contact_name">
+                                @error('contact_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="adminBookingOrganisation" class="form-label small fw-semibold">Organisation <span class="text-secondary">(optional)</span></label>
+                                <input id="adminBookingOrganisation" type="text" class="form-control @error('organisation') is-invalid @enderror" wire:model="organisation">
+                                @error('organisation') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="adminBookingContactEmail" class="form-label small fw-semibold">Contact email</label>
+                                <input id="adminBookingContactEmail" type="email" class="form-control @error('contact_email') is-invalid @enderror" wire:model="contact_email">
+                                @error('contact_email') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="adminBookingContactPhone" class="form-label small fw-semibold">Phone <span class="text-secondary">(optional)</span></label>
+                                <input id="adminBookingContactPhone" type="tel" class="form-control @error('contact_phone') is-invalid @enderror" wire:model="contact_phone">
+                                @error('contact_phone') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-12">
+                                <label for="adminBookingNotes" class="form-label small fw-semibold">Additional notes <span class="text-secondary">(optional)</span></label>
+                                <textarea id="adminBookingNotes" rows="3" class="form-control @error('notes') is-invalid @enderror" wire:model="notes"></textarea>
+                                @error('notes') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-outline-secondary rounded-3" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-pitch rounded-3" wire:loading.attr="disabled" wire:target="createBooking">
+                            <span wire:loading.remove wire:target="createBooking">Create booking</span>
+                            <span wire:loading wire:target="createBooking">Saving...</span>
+                        </button>
+                    </div>
+            </form>
         </div>
     </div>
 

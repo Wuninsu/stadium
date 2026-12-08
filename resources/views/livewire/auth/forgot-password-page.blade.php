@@ -12,10 +12,10 @@
 
         <form wire:submit="sendResetLink">
             <div class="mb-4">
-                <label class="form-label fw-semibold small">Email address</label>
+                <label for="forgotEmail" class="form-label fw-semibold small">Email address</label>
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-envelope"></i></span>
-                    <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email" placeholder="you@email.com">
+                    <input id="forgotEmail" type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email" placeholder="you@email.com">
                 </div>
                 @error('email') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
             </div>

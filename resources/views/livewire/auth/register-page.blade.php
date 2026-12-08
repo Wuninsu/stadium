@@ -9,27 +9,27 @@
     <form wire:submit="register">
         <div class="row g-3 mb-3">
             <div class="col-sm-6">
-                <label class="form-label fw-semibold small">First name</label>
-                <input class="form-control @error('first_name') is-invalid @enderror" wire:model="first_name" placeholder="Kwame">
+                <label for="registerFirstName" class="form-label fw-semibold small">First name</label>
+                <input id="registerFirstName" class="form-control @error('first_name') is-invalid @enderror" wire:model="first_name" placeholder="Kwame">
                 @error('first_name') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
             </div>
             <div class="col-sm-6">
-                <label class="form-label fw-semibold small">Last name</label>
-                <input class="form-control @error('last_name') is-invalid @enderror" wire:model="last_name" placeholder="Boateng">
+                <label for="registerLastName" class="form-label fw-semibold small">Last name</label>
+                <input id="registerLastName" class="form-control @error('last_name') is-invalid @enderror" wire:model="last_name" placeholder="Boateng">
                 @error('last_name') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
             </div>
         </div>
         <div class="mb-3">
-            <label class="form-label fw-semibold small">Organisation (optional)</label>
-            <input class="form-control" wire:model="organisation" placeholder="Club, school or company">
+            <label for="registerOrganisation" class="form-label fw-semibold small">Organisation (optional)</label>
+            <input id="registerOrganisation" class="form-control" wire:model="organisation" placeholder="Club, school or company">
         </div>
         <div class="mb-3">
-            <label class="form-label fw-semibold small">Email address</label>
-            <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email" placeholder="you@email.com">
+            <label for="registerEmail" class="form-label fw-semibold small">Email address</label>
+            <input type="email" id="registerEmail" class="form-control @error('email') is-invalid @enderror" wire:model="email" placeholder="you@email.com">
             @error('email') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
         </div>
         <div class="mb-2">
-            <label class="form-label fw-semibold small">Password</label>
+            <label for="newPassword" class="form-label fw-semibold small">Password</label>
             <input type="password" class="form-control @error('password') is-invalid @enderror" id="newPassword" wire:model="password" placeholder="Create a password">
         </div>
         <div class="password-strength mb-1"><div class="bar" id="pwStrengthBar"></div></div>

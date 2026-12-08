@@ -24,7 +24,7 @@
                     <div class="row g-3">
                         <div class="col-6">
                             <div class="card-feature p-4 text-center">
-                                <div class="stat-value font-mono">22,600</div>
+                                <div class="stat-value font-mono">{{ $mainPitchCapacity !== null ? number_format($mainPitchCapacity) : 'N/A' }}</div>
                                 <div class="stat-label">Seating capacity</div>
                             </div>
                         </div>
@@ -42,8 +42,8 @@
                         </div>
                         <div class="col-6">
                             <div class="card-feature p-4 text-center">
-                                <div class="stat-value font-mono">48+</div>
-                                <div class="stat-label">Events hosted / year</div>
+                                <div class="stat-value font-mono">{{ $eventsThisYear }}</div>
+                                <div class="stat-label">Events scheduled this year</div>
                             </div>
                         </div>
                     </div>
@@ -69,18 +69,18 @@
                         @else
                             <form class="row g-3" wire:submit="send">
                                 <div class="col-md-6">
-                                    <label class="form-label fw-semibold small">Name</label>
-                                    <input type="text" class="form-control @error('name') is-invalid @enderror" wire:model="name" placeholder="Your name">
+                                    <label for="contactName" class="form-label fw-semibold small">Name</label>
+                                    <input id="contactName" type="text" class="form-control @error('name') is-invalid @enderror" wire:model="name" placeholder="Your name">
                                     @error('name') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label fw-semibold small">Email</label>
-                                    <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email" placeholder="you@email.com">
+                                    <label for="contactEmail" class="form-label fw-semibold small">Email</label>
+                                    <input id="contactEmail" type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email" placeholder="you@email.com">
                                     @error('email') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label fw-semibold small">Subject</label>
-                                    <select class="form-select" wire:model="subject">
+                                    <label for="contactSubject" class="form-label fw-semibold small">Subject</label>
+                                    <select id="contactSubject" class="form-select" wire:model="subject">
                                         <option value="general">General enquiry</option>
                                         <option value="media">Media / press</option>
                                         <option value="sponsorship">Sponsorship</option>
@@ -88,8 +88,8 @@
                                     </select>
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label fw-semibold small">Message</label>
-                                    <textarea class="form-control @error('message') is-invalid @enderror" rows="4" wire:model="message" placeholder="How can we help?"></textarea>
+                                    <label for="contactMessage" class="form-label fw-semibold small">Message</label>
+                                    <textarea id="contactMessage" class="form-control @error('message') is-invalid @enderror" rows="4" wire:model="message" placeholder="How can we help?"></textarea>
                                     @error('message') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
                                 </div>
                                 <div class="col-12">

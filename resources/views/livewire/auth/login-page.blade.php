@@ -8,21 +8,21 @@
 
     <form wire:submit="login">
         <div class="mb-3">
-            <label class="form-label fw-semibold small">Email address</label>
+            <label for="loginEmail" class="form-label fw-semibold small">Email address</label>
             <div class="input-group">
                 <span class="input-group-text bg-white"><i class="bi bi-envelope"></i></span>
-                <input type="email" class="form-control @error('email') is-invalid @enderror" wire:model="email" placeholder="you@aliumahamastadium.gh">
+                <input type="email" id="loginEmail" class="form-control @error('email') is-invalid @enderror" wire:model="email" autocomplete="username" placeholder="you@aliumahamastadium.gh" @error('email') aria-describedby="loginEmailError" aria-invalid="true" @enderror>
             </div>
-            @error('email') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
+            @error('email') <div id="loginEmailError" class="small text-danger mt-1">{{ $message }}</div> @enderror
         </div>
         <div class="mb-2">
-            <label class="form-label fw-semibold small">Password</label>
+            <label for="loginPassword" class="form-label fw-semibold small">Password</label>
             <div class="input-group">
                 <span class="input-group-text bg-white"><i class="bi bi-lock"></i></span>
-                <input type="password" id="loginPassword" class="form-control @error('password') is-invalid @enderror" wire:model="password" placeholder="••••••••">
-                <span class="input-group-text bg-white" role="button" data-toggle-password="#loginPassword"><i class="bi bi-eye"></i></span>
+                <input type="password" id="loginPassword" class="form-control @error('password') is-invalid @enderror" wire:model="password" autocomplete="current-password" placeholder="••••••••" @error('password') aria-describedby="loginPasswordError" aria-invalid="true" @enderror>
+                <button type="button" class="input-group-text bg-white" data-toggle-password="#loginPassword" aria-controls="loginPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
             </div>
-            @error('password') <div class="small text-danger mt-1">{{ $message }}</div> @enderror
+            @error('password') <div id="loginPasswordError" class="small text-danger mt-1">{{ $message }}</div> @enderror
         </div>
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
             <div class="form-check">
@@ -34,14 +34,6 @@
 
         <button type="submit" class="btn btn-flood btn-lg rounded-3 w-100 mb-3" wire:loading.attr="disabled">
             <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
-        </button>
-
-        <div class="d-flex align-items-center gap-2 my-3">
-            <hr class="flex-grow-1"><span class="small text-secondary">or</span><hr class="flex-grow-1">
-        </div>
-
-        <button type="button" class="btn btn-outline-pitch rounded-3 w-100 mb-2" disabled title="Not configured in this deployment">
-            <i class="bi bi-shield-lock me-2"></i>Sign in with SSO
         </button>
     </form>
 
