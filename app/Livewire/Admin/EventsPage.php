@@ -5,13 +5,20 @@ namespace App\Livewire\Admin;
 use App\Models\Event;
 use App\Models\EventChecklistItem;
 use App\Models\Facility;
+use App\Models\TicketReservation;
 use App\Services\FacilitySchedule;
+use App\Services\TicketReservationAdminService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Validate;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 class EventsPage extends AdminPage
 {
+    use WithFileUploads;
+
     public int $month;
 
     public int $year;
@@ -40,6 +47,14 @@ class EventsPage extends AdminPage
 
     #[Validate('nullable|numeric|min:0', as: 'ticket price')]
     public $new_ticket_price = '';
+
+    public ?int $ticketReservationEventId = null;
+
+    public ?string $ticketReservationNotice = null;
+
+    public ?int $posterEventId = null;
+
+    public ?TemporaryUploadedFile $posterImage = null;
 
     public function mount()
     {
@@ -114,7 +129,91 @@ class EventsPage extends AdminPage
 
     public function deleteEvent(int $eventId)
     {
-        Event::whereKey($eventId)->delete();
+        $event = Event::findOrFail($eventId);
+        $posterPath = $event->poster_path;
+        $event->delete();
+
+        if ($posterPath !== null && str_starts_with($posterPath, 'event-posters/')) {
+            if (! Storage::disk('public')->delete($posterPath)) {
+                throw new \RuntimeException('The event was deleted, but its poster file could not be removed.');
+            }
+        }
+    }
+
+    public function openEventPosterEditor(int $eventId): void
+    {
+        Event::findOrFail($eventId);
+
+        $this->resetValidation();
+        $this->posterEventId = $eventId;
+        $this->posterImage = null;
+        $this->dispatch('show-modal', id: 'eventPosterModal');
+    }
+
+    public function saveEventPoster(): void
+    {
+        $validated = $this->validate([
+            'posterEventId' => 'required|integer|exists:events,id',
+            'posterImage' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        $event = Event::findOrFail($validated['posterEventId']);
+        $oldPosterPath = $event->poster_path;
+        $newPosterPath = $this->posterImage->storePublicly('event-posters', 'public');
+
+        if (! is_string($newPosterPath)) {
+            throw new \RuntimeException('The event poster could not be saved.');
+        }
+
+        $event->update(['poster_path' => $newPosterPath]);
+
+        if ($oldPosterPath !== null && str_starts_with($oldPosterPath, 'event-posters/')) {
+            if (! Storage::disk('public')->delete($oldPosterPath)) {
+                throw new \RuntimeException('The new event poster was saved, but the previous poster could not be removed.');
+            }
+        }
+
+        $this->posterImage = null;
+        $this->dispatch('hide-modal', id: 'eventPosterModal');
+    }
+
+    public function removeEventPoster(): void
+    {
+        $event = Event::findOrFail($this->posterEventId);
+        $oldPosterPath = $event->poster_path;
+
+        if ($oldPosterPath === null) {
+            return;
+        }
+
+        $event->update(['poster_path' => null]);
+
+        if (str_starts_with($oldPosterPath, 'event-posters/')) {
+            if (! Storage::disk('public')->delete($oldPosterPath)) {
+                throw new \RuntimeException('The event poster was removed from the event, but its stored file could not be deleted.');
+            }
+        }
+
+        $this->posterImage = null;
+    }
+
+    public function openTicketReservations(int $eventId): void
+    {
+        Event::findOrFail($eventId);
+        $this->ticketReservationEventId = $eventId;
+        $this->ticketReservationNotice = null;
+        $this->dispatch('show-modal', id: 'ticketReservationsModal');
+    }
+
+    public function cancelTicketReservation(int $reservationId): void
+    {
+        $result = app(TicketReservationAdminService::class)->cancel($reservationId);
+
+        $this->ticketReservationNotice = match ($result) {
+            'cancelled' => 'Reservation cancelled and tickets returned to availability.',
+            'paid' => 'Paid reservations cannot be cancelled until a refund has been processed.',
+            default => 'This reservation was already cancelled.',
+        };
     }
 
     protected function resetEventForm(): void
@@ -154,15 +253,35 @@ class EventsPage extends AdminPage
             $weeks[] = $week;
         }
 
-        $nextEvent = Event::where('date', '>=', now()->toDateString())->orderBy('date')->orderBy('start_time')->first();
+        $nextEvent = Event::withSum('activeTicketReservations as reserved_tickets', 'quantity')
+            ->where('date', '>=', now()->toDateString())
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->first();
 
         return view('livewire.admin.events-page', [
             'weeks' => $weeks,
             'monthLabel' => $first->format('F Y'),
-            'events' => Event::with('facility')->orderBy('date')->get(),
+            'events' => Event::with('facility')
+                ->withSum('activeTicketReservations as reserved_tickets', 'quantity')
+                ->orderBy('date')
+                ->get(),
             'facilities' => Facility::orderBy('id')->get(),
             'nextEvent' => $nextEvent,
             'checklistItems' => $nextEvent?->checklistItems ?? collect(),
+            'ticketReservationEvent' => $this->ticketReservationEventId
+                ? Event::find($this->ticketReservationEventId)
+                : null,
+            'posterEvent' => $this->posterEventId
+                ? Event::find($this->posterEventId)
+                : null,
+            'ticketReservations' => $this->ticketReservationEventId
+                ? TicketReservation::query()
+                    ->where('event_id', $this->ticketReservationEventId)
+                    ->where('status', 'reserved')
+                    ->orderByDesc('created_at')
+                    ->get()
+                : collect(),
         ])->layout('layouts.app', [
             'title' => 'Events & Fixtures',
             'searchPlaceholder' => 'Search events, fixtures…',

@@ -303,6 +303,17 @@ function initHomeHeroSlider() {
 function initStadiumUi() {
     initHomeHeroSlider();
     initStadiumPageUi();
+    var ticketScanner = document.querySelector('[data-ticket-scanner]');
+    if (ticketScanner && !ticketScanner.dataset.loading) {
+        ticketScanner.dataset.loading = '1';
+        import('./ticket-scanner.js')
+            .then(function (module) { module.initTicketScanner(); })
+            .catch(function (error) {
+                console.error('Ticket scanner could not be loaded.', error);
+                var status = ticketScanner.querySelector('[data-ticket-scanner-status]');
+                if (status) status.textContent = 'Camera scanner unavailable. You can still enter the ticket code manually.';
+            });
+    }
 }
 
 document.addEventListener('DOMContentLoaded', initStadiumUi);

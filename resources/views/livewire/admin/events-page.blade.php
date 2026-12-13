@@ -54,7 +54,7 @@
                 <h6 class="panel-title mb-3">All scheduled events</h6>
                 <div class="table-responsive">
                     <table class="table table-modern">
-                        <thead><tr><th>Event</th><th>Type</th><th>Facility</th><th>Date</th><th>Capacity</th><th>Status</th><th></th></tr></thead>
+                        <thead><tr><th>Event</th><th>Type</th><th>Facility</th><th>Date</th><th>Capacity</th><th>Reserved</th><th>Status</th><th></th></tr></thead>
                         <tbody>
                             @forelse ($events as $event)
                                 <tr wire:key="event-{{ $event->id }}">
@@ -63,11 +63,15 @@
                                     <td>{{ $event->facility?->name ?? '—' }}</td>
                                     <td>{{ $event->date->format('M d') }}</td>
                                     <td>{{ $event->capacity ? number_format($event->capacity) : '—' }}</td>
+                                    <td>{{ number_format((int) ($event->reserved_tickets ?? 0)) }}</td>
                                     <td><span class="badge {{ $dayBadgeClass($event) }}">{{ $event->status === 'confirmed' ? 'Confirmed' : 'Prep' }}</span></td>
                                     <td class="text-end">
                                         <div class="dropdown">
                                             <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'><i class="bi bi-three-dots"></i></button>
                                             <ul class="dropdown-menu dropdown-menu-end">
+                                                <li><button type="button" class="dropdown-item" wire:click="openTicketReservations({{ $event->id }})">View reservations ({{ (int) ($event->reserved_tickets ?? 0) }})</button></li>
+                                                <li><button type="button" class="dropdown-item" wire:click="openEventPosterEditor({{ $event->id }})">Manage event poster</button></li>
+                                                <li><hr class="dropdown-divider"></li>
                                                 @if ($event->status === 'confirmed')
                                                     <li><button type="button" class="dropdown-item" wire:click="setEventStatus({{ $event->id }}, 'prep')">Move back to prep</button></li>
                                                 @else
@@ -80,12 +84,13 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7" class="text-center text-secondary py-4">No events scheduled.</td></tr>
+                                <tr><td colspan="8" class="text-center text-secondary py-4">No events scheduled.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
+
         </div>
 
         <div class="col-lg-4">
@@ -184,6 +189,56 @@
                                 @error('new_ticket_price') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                         </div>
+
+                        <div class="modal fade" id="ticketReservationsModal" tabindex="-1" aria-labelledby="ticketReservationsModalTitle" wire:ignore.self>
+                            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                                <div class="modal-content rounded-4">
+                                    <div class="modal-header border-0">
+                                        <div>
+                                            <h5 class="modal-title fw-bold" id="ticketReservationsModalTitle">Ticket reservations</h5>
+                                            <p class="small text-secondary mb-0">{{ $ticketReservationEvent?->title }}</p>
+                                        </div>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        @if ($ticketReservationNotice)
+                                            <div class="alert alert-info py-2" role="status">{{ $ticketReservationNotice }}</div>
+                                        @endif
+                                        <div class="table-responsive">
+                                            <table class="table table-modern align-middle mb-0">
+                                                <thead><tr><th>Reference</th><th>Attendee</th><th>Email</th><th>Tickets</th><th>Payment</th><th></th></tr></thead>
+                                                <tbody>
+                                                    @forelse ($ticketReservations as $reservation)
+                                                        <tr wire:key="ticket-reservation-{{ $reservation->id }}">
+                                                            <td class="font-mono small">{{ $reservation->reservation_ref }}</td>
+                                                            <td>{{ $reservation->contact_name }}</td>
+                                                            <td><a href="mailto:{{ $reservation->contact_email }}">{{ $reservation->contact_email }}</a></td>
+                                                            <td>{{ number_format($reservation->quantity) }}</td>
+                                                            <td>{{ match ($reservation->payment_status) { 'paid' => 'Paid', 'pending' => 'Payment pending', 'failed' => 'Failed', default => 'Free' } }}</td>
+                                                            <td class="text-end">
+                                                                @if ($reservation->payment_status === 'paid')
+                                                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" disabled title="Process a refund before cancelling paid tickets">Paid</button>
+                                                                @else
+                                                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-3" wire:click="cancelTicketReservation({{ $reservation->id }})" wire:confirm="Cancel this ticket reservation and return the tickets to availability?">
+                                                                        Cancel
+                                                                    </button>
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                    @empty
+                                                        <tr><td colspan="6" class="text-center text-secondary py-4">No active ticket reservations.</td></tr>
+                                                    @endforelse
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer border-0">
+                                        <button type="button" class="btn btn-outline-secondary rounded-3" data-bs-dismiss="modal">Close</button>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
                     </div>
                     <div class="modal-footer border-0">
                         <button type="button" class="btn btn-outline-pitch rounded-3" data-bs-dismiss="modal">Cancel</button>
@@ -191,6 +246,42 @@
                     </div>
                 </form>
             </div>
+        </div>
+    </div>
+    <div class="modal fade" id="eventPosterModal" tabindex="-1" aria-labelledby="eventPosterModalTitle" wire:ignore.self>
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            @if ($posterEvent)
+                <form class="modal-content rounded-4" wire:submit="saveEventPoster">
+                    <div class="modal-header border-0">
+                        <div>
+                            <h5 class="modal-title fw-bold" id="eventPosterModalTitle">Manage event poster</h5>
+                            <p class="small text-secondary mb-0">{{ $posterEvent->title }}</p>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if ($posterImage && $posterImage->isPreviewable())
+                            <img src="{{ $posterImage->temporaryUrl() }}" alt="Poster preview for {{ $posterEvent->title }}" class="w-100 rounded-3 mb-3" style="aspect-ratio:16/7;object-fit:cover;">
+                        @elseif ($posterEvent->poster_url)
+                            <img src="{{ $posterEvent->poster_url }}" alt="Poster for {{ $posterEvent->title }}" class="w-100 rounded-3 mb-3" style="aspect-ratio:16/7;object-fit:cover;">
+                        @endif
+                        <label for="eventPosterImage" class="form-label small fw-semibold">Upload poster image</label>
+                        <input id="eventPosterImage" type="file" accept="image/jpeg,image/png,image/webp" class="form-control @error('posterImage') is-invalid @enderror" wire:model="posterImage">
+                        <div class="form-text">JPG, PNG or WebP, up to 5 MB. A wide image works best.</div>
+                        @error('posterImage') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="modal-footer border-0">
+                        @if ($posterEvent->poster_path)
+                            <button type="button" class="btn btn-outline-danger rounded-3 me-auto" wire:click="removeEventPoster" wire:confirm="Remove this event poster?">Remove poster</button>
+                        @endif
+                        <button type="button" class="btn btn-outline-secondary rounded-3" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-flood rounded-3" wire:loading.attr="disabled" wire:target="saveEventPoster,posterImage">
+                            <span wire:loading.remove wire:target="saveEventPoster">Save poster</span>
+                            <span wire:loading wire:target="saveEventPoster">Saving…</span>
+                        </button>
+                    </div>
+                </form>
+            @endif
         </div>
     </div>
 </div>

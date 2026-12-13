@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\DashboardPage;
 use App\Livewire\Auth\LoginPage;
+use App\Livewire\Public\EventsPage;
 use App\Livewire\Public\HomePage;
 use App\Models\Event;
 use App\Models\Facility;
@@ -99,6 +100,23 @@ class ProjectUiPagesTest extends TestCase
         }
     }
 
+    public function test_gate_ticket_verification_uses_a_standalone_layout(): void
+    {
+        $this->actingAs(User::factory()->create([
+            'role' => 'ticketing_lead',
+            'access_level' => 'bookings_only',
+        ]));
+
+        $this->get('/admin/tickets/verify')
+            ->assertOk()
+            ->assertSee('Ticket verification')
+            ->assertSee('Back to dashboard')
+            ->assertSee(route('admin.bookings'))
+            ->assertSeeHtml('<body class="gate-verification-page">')
+            ->assertDontSeeHtml('<aside class="sidebar"')
+            ->assertDontSeeHtml('<header class="topbar"');
+    }
+
     public function test_limited_access_users_can_only_open_their_assigned_admin_page(): void
     {
         $this->actingAs(User::factory()->create([
@@ -109,10 +127,16 @@ class ProjectUiPagesTest extends TestCase
         $this->get('/admin/bookings')
             ->assertOk()
             ->assertSee(route('admin.bookings'))
+            ->assertSee(route('admin.tickets.manage'))
+            ->assertSee(route('admin.tickets.verify'))
+            ->assertDontSee(route('admin.tickets.track'))
             ->assertDontSee(route('admin.facilities'))
             ->assertDontSee(route('admin.reports'));
+        foreach (['/admin/tickets', '/admin/tickets/verify'] as $path) {
+            $this->get($path)->assertOk();
+        }
         foreach ($this->adminPaths() as $path) {
-            if ($path !== '/admin/bookings') {
+            if (! in_array($path, ['/admin/bookings', '/admin/tickets', '/admin/tickets/verify'], true)) {
                 $this->get($path)->assertForbidden();
             }
         }
@@ -186,7 +210,7 @@ class ProjectUiPagesTest extends TestCase
         $component->call('exportReport')->assertForbidden();
     }
 
-    public function test_unavailable_admin_and_ticket_controls_are_disabled(): void
+    public function test_unavailable_controls_are_disabled_and_ticket_reservations_are_available(): void
     {
         $this->actingAs(User::factory()->create([
             'role' => 'admin',
@@ -213,9 +237,10 @@ class ProjectUiPagesTest extends TestCase
             'status' => 'operational',
         ]);
 
+        $openTicketEventId = null;
         foreach (['open', 'sold_out'] as $ticketStatus) {
-            Event::create([
-                'title' => 'Ticket Test ' . $ticketStatus,
+            $event = Event::create([
+                'title' => 'Ticket Test '.$ticketStatus,
                 'type' => 'community',
                 'facility_id' => $facility->id,
                 'date' => now()->addDay()->toDateString(),
@@ -227,12 +252,22 @@ class ProjectUiPagesTest extends TestCase
                 'status' => 'confirmed',
                 'ticket_status' => $ticketStatus,
             ]);
+
+            if ($ticketStatus === 'open') {
+                $openTicketEventId = $event->id;
+            }
         }
 
         $this->get('/events')
             ->assertOk()
-            ->assertSeeHtml('<button type="button" class="btn btn-sm btn-pitch rounded-3" disabled title="Online ticket sales are not available yet">Get tickets</button>')
+            ->assertSeeHtml('wire:click="openTicketReservation('.$openTicketEventId.')"')
+            ->assertDontSeeHtml('title="Online ticket sales are not available yet"')
             ->assertSeeHtml('<button type="button" class="btn btn-sm btn-outline-pitch rounded-3" disabled title="Waitlists are not available yet">Waitlist</button>');
+
+        Livewire::test(EventsPage::class)
+            ->call('openTicketReservation', $openTicketEventId)
+            ->assertSee('Reserve tickets')
+            ->assertSee('No payment is required for these tickets.');
     }
 
     public function test_dashboard_and_public_metrics_use_available_data_or_clear_unavailable_labels(): void
@@ -295,7 +330,7 @@ class ProjectUiPagesTest extends TestCase
         $this->get('/admin/facilities')
             ->assertOk()
             ->assertSee('Maintenance overdue')
-            ->assertSee('Overdue since ' . $pastDate->format('M d'));
+            ->assertSee('Overdue since '.$pastDate->format('M d'));
     }
 
     private function createMetricFacility(
@@ -337,6 +372,9 @@ class ProjectUiPagesTest extends TestCase
         return [
             '/admin',
             '/admin/bookings',
+            '/admin/tickets',
+            '/admin/tickets/track',
+            '/admin/tickets/verify',
             '/admin/facilities',
             '/admin/events',
             '/admin/reports',

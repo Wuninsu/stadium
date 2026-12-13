@@ -9,6 +9,11 @@
             ['route' => 'admin.bookings', 'icon' => 'bi-calendar-check', 'label' => 'Bookings', 'badge' => $pendingBookings],
             ['route' => 'admin.events', 'icon' => 'bi-flag', 'label' => 'Events & Fixtures'],
         ],
+        'TICKETING' => [
+            ['route' => 'admin.tickets.manage', 'icon' => 'bi-ticket-perforated', 'label' => 'Manage Tickets'],
+            ['route' => 'admin.tickets.track', 'icon' => 'bi-graph-up-arrow', 'label' => 'Track Sales'],
+            ['route' => 'admin.tickets.verify', 'icon' => 'bi-qr-code-scan', 'label' => 'Verify Tickets'],
+        ],
         'FACILITIES' => [
             ['route' => 'admin.facilities', 'icon' => 'bi-building', 'label' => 'Facilities'],
             ['route' => 'admin.teams', 'icon' => 'bi-people', 'label' => 'Teams & Players'],
@@ -31,8 +36,15 @@
             'admin.staff',
             'admin.reports',
             'admin.settings',
+            'admin.tickets.manage',
+            'admin.tickets.track',
+            'admin.tickets.verify',
         ],
-        $user?->role !== 'customer' && $user?->access_level === 'bookings_only' => ['admin.bookings'],
+        $user?->role !== 'customer' && $user?->access_level === 'bookings_only' => [
+            'admin.bookings',
+            'admin.tickets.manage',
+            'admin.tickets.verify',
+        ],
         $user?->role !== 'customer' && $user?->access_level === 'facilities_only' => ['admin.facilities'],
         default => [],
     };

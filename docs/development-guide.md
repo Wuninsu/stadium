@@ -15,12 +15,15 @@ The static pages in `public/project-ui/` are the visual reference. The applicati
 - Login, registration with email OTP verification, resend throttling, password recovery, reset, and role-aware redirects.
 - Admin dashboard, bookings, events, facilities, teams/players, staff, reports, and settings pages.
 - Admins can create pending bookings in an in-page modal on the bookings screen; facility availability is rechecked before saving.
+- Visitors can reserve up to 10 event tickets per request. Paid tickets use PayZephyr-hosted checkout and are confirmed against the payment provider when the customer returns to a standalone ticket page. Customers can download a PDF ticket with a signed QR code. Ticketing staff can manage reservations and scan or manually verify tickets; a successful scan checks in a paid reservation once, and later scans are rejected. Full-access admins can track ticket sales and revenue.
+- Gate verification uses its own responsive, standalone layout without the admin sidebar or top bar. It includes a role-aware “Back to dashboard” link and is sized to fit standard desktop screens.
+- Public event cards show uploaded event posters; admins can upload, replace, or remove one poster per event from the event management menu.
 - Full-access admins can replace homepage gallery photos and edit captions, alternative text, source credits, and license details in Settings.
-- Admin access levels (`full`, `bookings_only`, `facilities_only`) are enforced by admin page guards and Livewire action checks; the `/admin` route group also requires authentication.
+- Admin access levels (`full`, `bookings_only`, `facilities_only`) are enforced by admin page guards and Livewire action checks; ticketing staff (`bookings_only`) can manage and verify tickets, while sales tracking is limited to full-access admins. The `/admin` route group also requires authentication.
 - Booking and event scheduling validate dates, times, facility status, and conflicts. Facility deletion is restricted when records reference its history.
-- Reports and dashboard values are derived from application data. Unsupported actions (for example online ticket sales, profile photos, security settings, and facility defaults) are explicitly disabled or identified as unavailable.
+- Reports and dashboard values are derived from application data. Unsupported actions (for example waitlists, profile photos, security settings, and facility defaults) are explicitly disabled or identified as unavailable.
 - Shared responsive layouts and design tokens are in `resources/views/layouts/` and `resources/css/app.css`. Vite builds Bootstrap, icons, Font Awesome, and Chart.js assets; typography is loaded from Google Fonts in the layouts.
-- Database models, migrations, factories, and `StadiumSeeder` cover users, OTPs, facilities, bookings, events, maintenance, teams, players, staff, contacts, and notification preferences. The homepage gallery's initial three slides are installed by the `homepage_slides` migration.
+- Database models, migrations, factories, and `StadiumSeeder` cover users, OTPs, facilities, bookings, ticket reservations, events, maintenance, teams, players, staff, contacts, and notification preferences. The homepage gallery's initial three slides are installed by the `homepage_slides` migration.
 - Custom `403`, `404`, and `500` error views are present.
 
 ### Validation commands
@@ -34,7 +37,8 @@ The browser suite uses a temporary SQLite database and temporary framework-cache
 
 ### Known limitations
 - Concurrency behavior for facility row locks has not been integration-tested against MySQL; SQLite tests do not prove production lock semantics.
-- Ticket sales/payments, profile-photo management, security preferences, and facility defaults are not implemented.
+- Abandoned payment checkouts remain held as pending reservations until they return to the application or an admin cancels them. Add provider webhook or scheduled reconciliation before relying on pending-payment cleanup at scale.
+- Live payments require provider live credentials and a publicly reachable HTTPS `APP_URL`; the local `.test` host and Paystack test keys are for development only.
 - `npm audit` reports five advisories in development dependencies (`vite`, `concurrently`/`shell-quote`, `nanoid`, and `source-map-js`). `npm audit --omit=dev` reports no production dependency advisories. Do not apply a broad dependency update without reviewing compatibility.
 - Google Fonts are requested from Google at runtime; they are not self-hosted.
 
@@ -80,8 +84,12 @@ The homepage hero slider uses locally stored stadium photos in `public/images/st
 ```
 Public            /                  home
                   /events            events listing
+                  /tickets/purchase/{reference}  signed paid ticket confirmation
                   /booking           facility reservation
                   /contact           about + contact form
+                  /admin/tickets     ticket reservation management
+                  /admin/tickets/track  ticket sales and revenue tracking
+                  /admin/tickets/verify  gate QR/manual verification
 
 Auth              /login
                   /register
@@ -108,7 +116,7 @@ Admin sidebar nav is grouped into three sections (identical across all 8 admin p
 
 ## 4. Database Schema
 
-The domain schema is implemented in `database/migrations/`; those migrations are authoritative. It includes users and access levels, OTP verifications, facilities and maintenance logs, bookings, events and checklist items, teams and players, staff, contact messages, notification preferences, and homepage slides. Laravel's cache, jobs, and sessions tables are also present where used by the configured drivers.
+The domain schema is implemented in `database/migrations/`; those migrations are authoritative. It includes users and access levels, OTP verifications, facilities and maintenance logs, bookings, ticket reservations, events and checklist items, teams and players, staff, contact messages, notification preferences, and homepage slides. Laravel's cache, jobs, and sessions tables are also present where used by the configured drivers.
 
 Models and relationships live in `app/Models/`. Reports are calculated from booking and event data rather than stored in a separate reporting table. The latest migration adds database restrictions to protect facility history when bookings, events, or maintenance logs refer to a facility.
 
@@ -135,6 +143,10 @@ Verification results: `php artisan test` passed (42 tests, 326 assertions); `npm
 
 Before deploying, configure a production database and mail transport, set `APP_ENV=production` and `APP_DEBUG=false`, provide a deployment-specific `APP_KEY`, and apply migrations with `php artisan migrate --force`. Do not use the local/demo seeder against production data.
 
+Ticket checkout uses PayZephyr with Paystack by default. Configure `PAYMENTS_DEFAULT_PROVIDER`, `PAYMENTS_DEFAULT_CURRENCY` (GHS for this stadium), `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`, and `PAYSTACK_ENABLED` in the environment. Keep test keys for local development; use live keys only in production and set `APP_URL` to the publicly reachable HTTPS application. PayZephyr sends the return URL with each checkout.
+
+Ticket verification is available to authenticated ticketing staff under `/admin/tickets/verify`; camera access requires HTTPS (localhost is supported), with reservation-reference entry available as a fallback. The page has a standalone responsive layout and returns staff to the appropriate admin landing page. Check-in state and the staff member who scanned the ticket are stored on each reservation.
+
 ---
 
 ## 6. Quick Reference: Page Build Checklist
@@ -145,6 +157,10 @@ Use this as a route/component index during maintenance. For each page, keep mark
 |---|---|---|
 | Home | `home` | `Public\HomePage` |
 | Events | `events` | `Public\EventsPage` |
+| Ticket confirmation | `tickets.purchase` | `Public\TicketPurchasePage` |
+| Admin ticket management | `admin.tickets.manage` | `Admin\TicketManagementPage` |
+| Admin ticket sales tracking | `admin.tickets.track` | `Admin\TicketTrackingPage` |
+| Admin ticket verification | `admin.tickets.verify` | `Admin\TicketVerificationPage` |
 | Booking | `booking` | `Public\BookingPage` |
 | Contact | `contact` | `Public\ContactPage` |
 | Login | `login` | `Auth\LoginPage` |

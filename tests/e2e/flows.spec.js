@@ -78,6 +78,22 @@ test('homepage stadium gallery advances automatically when motion is allowed', a
     await expect(page.locator('[data-hero-slide]').nth(1)).toHaveAttribute('aria-hidden', 'false', { timeout: 10000 });
 });
 
+test('visitors see the online checkout details for paid event tickets', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/events');
+
+    const eventCard = page.locator('.event-card').filter({ hasText: 'Real Tamale United vs Asante Kotoko' });
+    await expect(eventCard.locator('.event-poster-fallback')).toBeVisible();
+    await eventCard.getByRole('button', { name: 'Get tickets' }).click();
+
+    const modal = page.locator('#ticketReservationModal');
+    await expect(modal).toBeVisible();
+    await modal.getByLabel('Number of tickets').fill('2');
+    await expect(modal).toContainText('Total: GH₵100.00.');
+    await expect(modal).toContainText('secure payment page');
+    await expect(modal.getByRole('button', { name: 'Continue to payment' })).toBeInViewport();
+});
+
 test('contact form is labelled and responsive', async ({ page }, testInfo) => {
     await page.goto('/contact', { waitUntil: 'domcontentloaded' });
 

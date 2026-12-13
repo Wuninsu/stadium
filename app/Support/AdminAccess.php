@@ -17,7 +17,7 @@ final class AdminAccess
         }
 
         return match ($user->access_level) {
-            'bookings_only' => $area === 'bookings',
+            'bookings_only' => in_array($area, ['bookings', 'tickets'], true),
             'facilities_only' => $area === 'facilities',
             default => false,
         };
